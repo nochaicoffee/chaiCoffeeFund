@@ -32,16 +32,19 @@ export function invalidatePriceSeries(): void {
   inFlight = null;
 }
 
-/** The closes grouped by ticker and sorted by date, in the form the data cache keeps. Pure, so it is tested. */
+/**
+ * The closes grouped by ticker and sorted by date, one per day, in the form the data cache keeps. Pure, so it is tested.
+ * A day saved twice (two refreshes at once in different instances, the daily cron and the button, can both save it: the
+ * refresh's lock is per instance) keeps the row saved later, so the series never has two points on one day.
+ */
 export function compactSeries(rows: { ticker: string; date: string; close: number }[]): CompactSeries {
-  const byTicker = new Map<string, [string, number][]>();
+  const byTicker = new Map<string, Map<string, number>>();
   for (const row of rows) {
-    const points = byTicker.get(row.ticker) ?? [];
-    points.push([row.date, row.close]);
-    byTicker.set(row.ticker, points);
+    const closes = byTicker.get(row.ticker) ?? new Map<string, number>();
+    closes.set(row.date, row.close);
+    byTicker.set(row.ticker, closes);
   }
-  for (const points of byTicker.values()) points.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
-  return [...byTicker.entries()];
+  return [...byTicker.entries()].map(([ticker, closes]) => [ticker, [...closes.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))]);
 }
 
 export function expandSeries(compact: CompactSeries): Map<string, PricePoint[]> {

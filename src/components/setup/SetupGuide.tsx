@@ -259,10 +259,10 @@ GMAIL_OAUTH_CLIENT_SECRET=...`}</Code>
 
       <Step n={10} id="sync" title="The daily sync" optional>
         <p>
-          If you use the Gmail import, Vercel can run it for you every night. Add a secret as <Term>CRON_SECRET</Term> in Vercel (32 or more random characters) and redeploy; Vercel then calls the sync by itself once a day. The next morning, check <strong>Vercel, your project, Logs</strong> for the run. You can always press <strong>Sync statements</strong> in the app instead.
+          Vercel can save the day&apos;s prices for Investments every morning, and run the Gmail import if you use it. Add a secret as <Term>CRON_SECRET</Term> in Vercel (32 or more random characters) and redeploy; Vercel then calls the sync by itself once a day. It refreshes prices first, then syncs statements. The next morning, check <strong>Vercel, your project, Logs</strong> for the run. You can always press <strong>Refresh prices</strong> or <strong>Sync statements</strong> in the app instead.
         </p>
         <p>
-          <strong>Not using Gmail?</strong> Leave <Term>CRON_SECRET</Term> unset. The daily call is then refused and does nothing.
+          <strong>Not using Gmail?</strong> The daily call still saves prices and skips the statements. Leave <Term>CRON_SECRET</Term> unset and the daily call is refused and does nothing.
         </p>
       </Step>
 
