@@ -1,19 +1,22 @@
 import { computeNetWorth, type NetWorthBreakdown } from "@/lib/aggregate/netWorth";
 import { investmentOverview, type Overview } from "@/lib/aggregate/investmentOverview";
-import { worthChange, worthSeries, type WorthChange, type WorthInputs, type WorthSeriesPoint } from "@/lib/aggregate/netWorthOn";
+import { usdInrOnFrom, worthChange, worthSeries, type WorthChange, type WorthInputs, type WorthSeriesPoint } from "@/lib/aggregate/netWorthOn";
+import type { RupeeSnapshot } from "@/lib/aggregate/accountCurrency";
+import { USD_INR_TICKER } from "@/lib/prices/refreshPlan";
 import { lastDayOfMonth } from "@/lib/aggregate/accounts";
 import { monthOf, type MonthKey } from "@/lib/aggregate/cardSpend";
 import type { PricePoint } from "@/lib/prices/history";
 import type { AccountsData } from "@/lib/aggregate/accountFlows";
 import type {
-  Account, BalanceSnapshot, Card, EpfAccount, EpfEntry, EpfRate, FixedDeposit, Goal, GoalContribution, IncomeEntry, IncomeSource, Instrument,
+  Account, Card, EpfAccount, EpfEntry, EpfRate, FixedDeposit, Goal, GoalContribution, IncomeEntry, IncomeSource, Instrument,
   InvestmentTransaction, LentLoan, LentRepayment, Loan, LoanInstallment, LoanPrepayment, Policy, PolicyPayment, Statement, Subscription, SubscriptionPayment,
 } from "@/lib/sheets/types";
 
 /** Everything the Overview reads (loadOverviewData.ts), as plain records, so every view below is a pure function of it. A source that couldn't be read is empty with `failed` set. */
 export interface OverviewData {
   accounts: Account[];
-  balanceSnapshots: BalanceSnapshot[];
+  /** In rupees at today's rate; a dollar account's carry their dollars as `native` (ADR 0012). */
+  balanceSnapshots: RupeeSnapshot[];
   /** Dollar accounts left out of the rupee figures because no rate could be had (ADR 0012). */
   unpriced: AccountsData["unpriced"];
   cards: Card[];
@@ -104,6 +107,8 @@ export function overviewModel(data: OverviewData, today: string, rangeMonths?: M
     lentLoans: data.lent.loans,
     lentRepayments: data.lent.repayments,
     investmentsOn: investmentsOnFrom(investments.series, today),
+    // A past month-end's dollars at that day's saved rate, as US holdings are (ADR 0012, amended 2026-12-01); today stays at today's.
+    usdInrOn: usdInrOnFrom(data.closes.get(USD_INR_TICKER) ?? [], today),
   };
   // The last point is today, and must be the figure the page headlines (computeNetWorth), so "the change on last month" is against the number shown.
   const months = rangeMonths && rangeMonths.length > 0 ? rangeMonths : null;

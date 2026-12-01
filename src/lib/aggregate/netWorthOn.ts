@@ -1,5 +1,7 @@
-import type { Account, BalanceSnapshot, Card, EpfEntry, FixedDeposit, LentLoan, LentRepayment, Loan, LoanInstallment, LoanPrepayment, Statement } from "../sheets/types";
-import { totalOn } from "./accounts";
+import type { Account, Card, EpfEntry, FixedDeposit, LentLoan, LentRepayment, Loan, LoanInstallment, LoanPrepayment, Statement } from "../sheets/types";
+import { priceOnOrBefore, type PricePoint } from "../prices/history";
+import type { RupeeSnapshot } from "./accountCurrency";
+import { balanceOn } from "./accounts";
 import { remainingDue } from "./cardSpend";
 import { epfBalance } from "./epf";
 import { estimatedCurrentValue } from "./fixedDeposits";
@@ -9,7 +11,8 @@ import { totalLentOut } from "./lentOut";
  * Net worth on a past date, rebuilt from the records the app already keeps (docs/design/overview.md, F-OV-05; no snapshot log yet, F-OV-07).
  * It reads each record as it stood on the day: a balance carried forward, a statement not yet paid, an installment not yet paid, a deposit not
  * yet closed, a loan not yet repaid. Where a record can't say what it was (a statement part-paid since), it is counted at its full amount, so
- * past months err toward owing a little more, never less.
+ * past months err toward owing a little more, never less. A dollar account's balance on a past day is counted at that day's USD to INR
+ * (ADR 0012, amended 2026-12-01), as US holdings already are, so the trend shows what it was worth then.
  */
 
 export interface WorthLoan {
@@ -21,7 +24,7 @@ export interface WorthLoan {
 
 export interface WorthOn {
   date: string;
-  /** What he held in his accounts (a dollar account at the rate the caller passed in, which is today's). */
+  /** What he held in his accounts: a dollar account at that day's rate (`usdInrOn`), or at today's where there is none. */
   bank: number;
   /** What the holdings were worth that day, or null when the caller has no price history to say. */
   investments: number | null;
@@ -40,7 +43,8 @@ export interface WorthOn {
 
 export interface WorthInputs {
   accounts: Account[];
-  balanceSnapshots: BalanceSnapshot[];
+  /** In rupees at today's rate; a dollar account's also carries its dollars as `native` (`inRupees`). */
+  balanceSnapshots: RupeeSnapshot[];
   cards: Card[];
   statements: Statement[];
   loans: Loan[];
@@ -52,6 +56,37 @@ export interface WorthInputs {
   lentRepayments: LentRepayment[];
   /** What the holdings were worth on a day, in rupees, or null when there is no price history for it. Today's is what the Investments page shows. */
   investmentsOn: (date: string) => number | null;
+  /**
+   * The USD to INR a dollar balance held on a day is counted at, or null to keep the snapshot's rupees (today's rate, ADR 0012). Absent:
+   * every day at today's rate, as before.
+   */
+  usdInrOn?: (date: string) => number | null;
+}
+
+/** Paise, as `inRupees` rounds a converted balance. */
+const toPaise = (rupees: number): number => Math.round(rupees * 100) / 100;
+
+/**
+ * What his accounts held on a date, carried forward: a rupee balance as it is, a dollar one (its snapshot carries the dollars as `native`)
+ * at `usdInrOn(date)` when that gives a usable rate, else at the rupees the loader converted it to at today's rate.
+ */
+export function bankOn(accounts: { id: string }[], snapshots: RupeeSnapshot[], date: string, usdInrOn?: (date: string) => number | null): number {
+  const rate = usdInrOn?.(date) ?? null;
+  const usable = rate !== null && Number.isFinite(rate) && rate > 0;
+  return accounts.reduce((sum, account) => {
+    const held = balanceOn(snapshots, account.id, date);
+    if (!held) return sum;
+    return sum + (held.native !== undefined && usable ? toPaise(held.native * rate) : held.balance);
+  }, 0);
+}
+
+/**
+ * The rate for `bankOn` from the saved USD to INR closes (oldest first): a past day at the latest close on or before it, so a weekend
+ * takes Friday's. Today and later, and a day before the first saved close, give null: today's figure stays the one the page headlines,
+ * and a rate is never taken from after the day.
+ */
+export function usdInrOnFrom(closes: PricePoint[], today: string): (date: string) => number | null {
+  return (date) => (date >= today ? null : (priceOnOrBefore(closes, date)?.close ?? null));
 }
 
 /** What a card still owed on a date: a statement counts from its statement date until the day it was paid. */
@@ -79,7 +114,7 @@ export function loanOwedOn(loan: Loan, installments: LoanInstallment[], prepayme
 
 /** Everything he owned and owed on a date, and what was left. */
 export function worthOn(inputs: WorthInputs, date: string): WorthOn {
-  const bank = totalOn(inputs.accounts, inputs.balanceSnapshots, date);
+  const bank = bankOn(inputs.accounts, inputs.balanceSnapshots, date, inputs.usdInrOn);
   const investments = inputs.investmentsOn(date);
   const fixedDeposits = inputs.fixedDeposits
     .filter((fd) => fd.startDate <= date && !(fd.status === "Closed" && fd.closedDate !== undefined && fd.closedDate <= date))
