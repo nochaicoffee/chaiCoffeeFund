@@ -1,6 +1,6 @@
 # 0019. Send a morning reminder by phone push and email from the daily cron
 
-- **Status:** Accepted. Prathik picked the channels and rules on 2026-12-01. Step 1 (the rules and their wording) is built; steps 2 to 4 follow.
+- **Status:** Accepted. Prathik picked the channels and rules on 2026-12-01. Step 1 (the rules and their wording) and step 2 (email) are built; steps 3 and 4 follow.
 - **Date:** 2026-12-01
 
 ## Context
@@ -25,7 +25,7 @@ The app runs on Vercel Hobby, whose cron runs once a day ([ADR 0017](0017-host-o
 - Once a day is the finest Hobby allows, so a reminder comes in the morning, never at the moment something becomes due. A day the cron doesn't run, its heads-ups are missed; overdue reminders carry on the next day.
 - The heads-up is exactly three days before. A bill added later than that (a statement imported with its due date two days away) gets its reminder on the day.
 - An overdue EMI or bill reminds daily until it is marked paid in the app, even if the bank already took it: the reminder is also the prompt to record it.
-- Sending has to be once per day per channel, even if the cron is run twice by hand; steps 2 and 3 handle that.
+- Sending has to be once per day per channel, even if the cron is run twice by hand; steps 2 and 3 handle that. Email does it with Resend's idempotency key for the day, and tries once more under the same key when Resend is down; a send that still fails is lost until the next morning (the cron run shows a 500, and a test send from the app can stand in).
 - Resend and the push keys are two more host settings, none in the repo; without them that channel is simply off.
 
 ## Alternatives considered
