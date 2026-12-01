@@ -3,6 +3,7 @@ import { generateInstallments } from "../schedule/generateInstallments";
 import {
   bookFacts,
   computeLoanSummaries,
+  emiStanding,
   currentEmi,
   editPaymentProblem,
   emiExceedsBalance,
@@ -22,7 +23,7 @@ import {
   totalLoanOutstanding,
   totalPaid,
 } from "./loans";
-import type { Loan, LoanPrepayment } from "../sheets/types";
+import type { Loan, LoanInstallment, LoanPrepayment } from "../sheets/types";
 
 const loan: Omit<Loan, "id"> = {
   name: "Test Loan",
@@ -315,5 +316,27 @@ describe("emiExceedsBalance", () => {
 
   it("doesn't flag an account with no balance recorded", () => {
     expect(emiExceedsBalance(97_581, null)).toBe(false);
+  });
+});
+
+describe("emiStanding", () => {
+  const emi = (n: number, dueDate: string, status: "Paid" | "Pending") =>
+    ({ id: `i${n}`, loanId: "L", installmentNumber: n, dueDate, openingBalance: 0, principalDue: 100, interestDue: 10, totalDue: 110, status }) as LoanInstallment;
+  const rows = [emi(3, "2026-12-02", "Pending"), emi(1, "2026-10-02", "Paid"), emi(2, "2026-11-02", "Pending"), { ...emi(9, "2026-01-01", "Pending"), loanId: "other" }];
+
+  it("counts paid and left, names the next EMI and those pending past their due date", () => {
+    const s = emiStanding({ id: "L", status: "Active" }, rows, "2026-11-10");
+    expect(s.paid).toBe(1);
+    expect(s.left).toBe(2);
+    expect(s.next?.id).toBe("i2");
+    expect(s.overdue.map((i) => i.id)).toEqual(["i2"]);
+  });
+
+  it("is not overdue on its due date", () => {
+    expect(emiStanding({ id: "L", status: "Active" }, rows, "2026-11-02").overdue).toEqual([]);
+  });
+
+  it("gives a Closed loan nothing next, left or overdue, whatever rows are still Pending", () => {
+    expect(emiStanding({ id: "L", status: "Closed" }, rows, "2026-12-20")).toEqual({ paid: 1, left: 0, next: null, overdue: [] });
   });
 });

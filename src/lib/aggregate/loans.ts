@@ -367,3 +367,19 @@ export function markPaidProblem(installment: LoanInstallment, loanInstallments: 
 export function emiExceedsBalance(amount: number, held: number | null): boolean {
   return held !== null && Math.round(amount) > held;
 }
+
+/**
+ * Where a loan's EMIs stand on `today`: how many are paid and left, the next one, and those still pending past their due date. Only an Active
+ * loan owes anything: a Closed one has no next or overdue EMI, as on the Loans page and in net worth (totalLoanOutstanding).
+ */
+export function emiStanding(loan: Pick<Loan, "id" | "status">, installments: LoanInstallment[], today: string): { paid: number; left: number; next: LoanInstallment | null; overdue: LoanInstallment[] } {
+  const mine = installmentsForLoan(loan.id, installments);
+  const pending = mine.filter((i) => i.status === "Pending").sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
+  const owes = loan.status === "Active";
+  return {
+    paid: mine.length - pending.length,
+    left: owes ? pending.length : 0,
+    next: owes ? (pending[0] ?? null) : null,
+    overdue: owes ? pending.filter((i) => i.dueDate < today) : [],
+  };
+}
