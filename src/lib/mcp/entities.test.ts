@@ -11,6 +11,9 @@ const { describeEntities, SECRET_FIELDS } = await import("./tools");
 /** The routes that must never be reachable by Claude's writes: only the syncs write them. */
 const NOT_EXPOSED = ["account-statements", "cron", "dev", "prices", "setup"];
 
+/** Added but never changed: a prepayment rebuilds the EMIs after it, and the Loans page only adds or deletes one. */
+const ADD_ONLY = ["loan_prepayments"];
+
 describe("the MCP record types", () => {
   it("have unique names and say what they are", () => {
     const keys = MCP_ENTITIES.map((entity) => entity.key);
@@ -24,8 +27,11 @@ describe("the MCP record types", () => {
   it("each have a way to list, and a way to change unless nothing could be", () => {
     for (const entity of MCP_ENTITIES) {
       expect(entity.list, entity.key).toBeTypeOf("function");
-      expect(entity.update, entity.key).toBeTypeOf("function");
-      expect(entity.updateSchema, entity.key).toBeDefined();
+      if (ADD_ONLY.includes(entity.key)) expect(entity.update, entity.key).toBeUndefined();
+      else {
+        expect(entity.update, entity.key).toBeTypeOf("function");
+        expect(entity.updateSchema, entity.key).toBeDefined();
+      }
       if (entity.create) expect(entity.createSchema, entity.key).toBeDefined();
     }
   });
@@ -38,7 +44,7 @@ describe("the MCP record types", () => {
         for (const secret of SECRET_FIELDS) expect(JSON.stringify(fields), described.entity).not.toContain(secret);
       }
       if (described.canAdd) expect(described.addFields, described.entity).not.toBeNull();
-      expect(described.updateFields, described.entity).not.toBeNull();
+      if (!ADD_ONLY.includes(described.entity)) expect(described.updateFields, described.entity).not.toBeNull();
     }
   });
 

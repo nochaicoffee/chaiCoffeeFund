@@ -12,7 +12,9 @@ import {
   loadZone,
   loanColor,
   loanFacts,
+  markPaidPlan,
   markPaidProblem,
+  prepaymentPlan,
   prepaymentLimits,
   timeUntil,
   whatIfPrepayment,
@@ -298,6 +300,62 @@ describe("markPaidProblem", () => {
     expect(markPaidProblem(first, rows, 130000)).toMatch(/more than the EMI and everything left/);
     const left = rows.slice(1).reduce((t, i) => t + i.principalDue, 0);
     expect(markPaidProblem(first, rows, first.totalDue + left)).toBeNull();
+  });
+});
+
+describe("markPaidPlan", () => {
+  const rows = withLoanId(generateInstallments(loan));
+  const [first] = rows;
+  const leftAfterFirst = rows.slice(1).reduce((t, i) => t + i.principalDue, 0);
+
+  it("records the EMI as paid, with no prepayment, when there's no extra", () => {
+    expect(markPaidPlan(first, rows, first.totalDue)).toEqual({ refused: false, emiAmount: first.totalDue, excess: 0, prepaymentAmount: 0, closes: false });
+  });
+
+  it("records the EMI at its own amount and its charge, and the rest as the prepayment", () => {
+    const plan = markPaidPlan(first, rows, first.totalDue + 300 + 10000, 300);
+    expect(plan).toMatchObject({ refused: false, emiAmount: Math.round((first.totalDue + 300) * 100) / 100, excess: 10000, prepaymentAmount: 10000, closes: false });
+    // The EMI row and the prepayment add up to what was paid.
+    if (!plan.refused) expect(plan.emiAmount + plan.prepaymentAmount).toBeCloseTo(first.totalDue + 300 + 10000, 2);
+  });
+
+  it("closes the loan when the extra covers what's left, at exactly what's left", () => {
+    // 40 paise short still closes it (the bank rounds), and the prepayment is what was owed, not what was typed.
+    const plan = markPaidPlan(first, rows, first.totalDue + leftAfterFirst - 0.4);
+    expect(plan).toMatchObject({ refused: false, closes: true, prepaymentAmount: Math.round(leftAfterFirst * 100) / 100 });
+    expect(markPaidPlan(first, rows, first.totalDue + leftAfterFirst - 2)).toMatchObject({ closes: false });
+  });
+
+  it("refuses what markPaidProblem refuses, under the amount, and an EMI already paid", () => {
+    expect(markPaidPlan(first, rows, 1000)).toMatchObject({ refused: true, field: "amountPaid" });
+    expect(markPaidPlan({ ...first, status: "Paid" }, rows, first.totalDue)).toMatchObject({ refused: true, field: "installmentId", message: "EMI 1 is already marked paid" });
+  });
+});
+
+describe("prepaymentPlan", () => {
+  const rows = withLoanId(generateInstallments(loan));
+  const paidTwo = rows.map((i) => (i.installmentNumber <= 2 ? { ...i, status: "Paid" as const } : i));
+  const leftAfterTwo = rows.slice(2).reduce((t, i) => t + i.principalDue, 0);
+
+  it("takes an amount within what's left after the date, at the effect given", () => {
+    expect(prepaymentPlan(paidTwo, { date: "2026-10-05", amount: 20000, effect: "Reduce-Emi" })).toEqual({ refused: false, amount: 20000, effect: "Reduce-Emi", closes: false });
+  });
+
+  it("closes the loan for Close, or for an amount that covers what's left, at exactly what's left", () => {
+    const exact = Math.round(leftAfterTwo * 100) / 100;
+    expect(prepaymentPlan(paidTwo, { date: "2026-10-05", amount: 0, effect: "Close" })).toEqual({ refused: false, amount: exact, effect: "Close", closes: true });
+    expect(prepaymentPlan(paidTwo, { date: "2026-10-05", amount: leftAfterTwo + 0.3, effect: "Reduce-Tenure" })).toEqual({ refused: false, amount: exact, effect: "Close", closes: true });
+  });
+
+  it("refuses a date before a paid EMI, Close over an unpaid one, and more than what's left", () => {
+    expect(prepaymentPlan(paidTwo, { date: "2026-09-15", amount: 1000, effect: "Reduce-Tenure" })).toMatchObject({ refused: true, field: "date" });
+    expect(prepaymentPlan(paidTwo, { date: "2026-11-05", amount: 0, effect: "Close" })).toMatchObject({ refused: true, field: "effect", message: expect.stringMatching(/^Mark EMI 3/) });
+    expect(prepaymentPlan(paidTwo, { date: "2026-10-05", amount: leftAfterTwo + 1, effect: "Reduce-Tenure" })).toMatchObject({ refused: true, field: "amount" });
+  });
+
+  it("refuses when nothing is left after the date", () => {
+    const allPaid = rows.map((i) => ({ ...i, status: "Paid" as const }));
+    expect(prepaymentPlan(allPaid, { date: "2027-03-01", amount: 1000, effect: "Reduce-Tenure" })).toMatchObject({ refused: true, field: "loanId" });
   });
 });
 

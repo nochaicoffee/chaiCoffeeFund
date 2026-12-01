@@ -46,6 +46,7 @@ import * as lentRepaymentsList from "@/app/api/lent-repayments/route";
 import * as lentRepaymentsItem from "@/app/api/lent-repayments/[id]/route";
 import * as loanInstallmentsList from "@/app/api/loan-installments/route";
 import * as loanInstallmentsItem from "@/app/api/loan-installments/[id]/route";
+import * as loanPrepaymentsList from "@/app/api/loan-prepayments/route";
 import * as loansList from "@/app/api/loans/route";
 import * as loansItem from "@/app/api/loans/[id]/route";
 import * as policiesList from "@/app/api/policies/route";
@@ -87,6 +88,7 @@ import { createInvestmentTransactionSchema, updateInvestmentTransactionSchema } 
 import { createLentLoanSchema, updateLentLoanSchema } from "@/lib/sheets/lentLoans";
 import { createLentRepaymentSchema, updateLentRepaymentSchema } from "@/lib/sheets/lentRepayments";
 import { updateLoanInstallmentSchema } from "@/lib/sheets/loanInstallments";
+import { addLoanPrepaymentSchema } from "@/lib/sheets/loanPrepayments";
 import { createLoanSchema, updateLoanSchema } from "@/lib/sheets/loans";
 import { createPolicySchema, updatePolicySchema } from "@/lib/sheets/policies";
 import { createPolicyPaymentSchema, updatePolicyPaymentSchema } from "@/lib/sheets/policyPayments";
@@ -171,7 +173,15 @@ export const MCP_ENTITIES: McpEntity[] = [
   entity("income_sources", "Income sources", "Where money comes from (salary, dividends, rent): its schedule and where it usually lands.", incomeSourcesList, incomeSourcesItem, createIncomeSourceSchema, updateIncomeSourceSchema),
   entity("income_entries", "Income entries", "Money received from an income source on a day.", incomeEntriesList, incomeEntriesItem, createIncomeEntrySchema, updateIncomeEntrySchema),
   entity("loans", "Loans", "A loan taken from a bank. Adding one also builds its instalment schedule.", loansList, loansItem, createLoanSchema, updateLoanSchema),
-  entity("loan_installments", "Loan installments", "One scheduled instalment of a loan. Made with the loan, so these can be read and updated (for example marked paid), not added.", { GET: loanInstallmentsList.GET }, loanInstallmentsItem, undefined, updateLoanInstallmentSchema),
+  entity("loan_installments", "Loan installments", "One scheduled EMI of a loan. Made with the loan, so these can be read and updated, not added. Mark one paid with status Paid, paidDate and amountPaid: less than the EMI is refused, and anything above it becomes a loan_prepayments record that rebuilds the EMIs after it, as on the Loans page. Its schedule (dates, amounts) can't be changed.", { GET: loanInstallmentsList.GET }, loanInstallmentsItem, undefined, updateLoanInstallmentSchema),
+  {
+    key: "loan_prepayments",
+    label: "Loan prepayments",
+    about: "Principal paid off a loan beyond its EMIs. Adding one rebuilds the loan's EMIs after it (fewer EMIs, a smaller EMI, or Close, which pays off what's left and closes the loan), with the Loans page's checks. Added, not changed: remove a mistake in the app.",
+    list: loanPrepaymentsList.GET,
+    create: loanPrepaymentsList.POST,
+    createSchema: addLoanPrepaymentSchema,
+  },
   entity("lent_loans", "Lent out", "Money lent to a friend or someone else, to be repaid.", lentLoansList, lentLoansItem, createLentLoanSchema, updateLentLoanSchema),
   entity("lent_repayments", "Lent-out repayments", "One repayment received against money lent out.", lentRepaymentsList, lentRepaymentsItem, createLentRepaymentSchema, updateLentRepaymentSchema),
   entity("fixed_deposits", "Fixed deposits", "A fixed or recurring deposit at a bank.", fixedDepositsList, fixedDepositsItem, createFixedDepositSchema, updateFixedDepositSchema),
