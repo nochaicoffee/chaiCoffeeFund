@@ -1,3 +1,5 @@
+import { formatShortDate } from "../format/date";
+import { formatInr } from "../format/money";
 import { round2 } from "../schedule/generateInstallments";
 import { prepaymentCharge, rebuildSchedule, type Rebuild } from "../schedule/prepayments";
 import type { CardColor, Loan, LoanCategory, LoanInstallment, LoanPrepayment, LoanPrepaymentEffect, PrepaymentEffect } from "../sheets/types";
@@ -356,6 +358,71 @@ export function markPaidProblem(installment: LoanInstallment, loanInstallments: 
   const left = sum(later.map((i) => i.principalDue));
   if (excess > left + 0.5) return `That's ₹${Math.round(excess - left).toLocaleString("en-IN")} more than the EMI and everything left on the loan (₹${Math.round(owed + left).toLocaleString("en-IN")} in all). Enter what the bank kept`;
   return null;
+}
+
+/** A write refused by a loan rule: the field it's about and the reason in words. */
+export interface LoanRefusal {
+  refused: true;
+  field: string;
+  message: string;
+}
+
+const refuse = (field: string, message: string): LoanRefusal => ({ refused: true, field, message });
+
+export interface MarkPaidPlan {
+  refused: false;
+  /** What the EMI row records as paid: the amount given, or the EMI and its charge when there's extra. */
+  emiAmount: number;
+  /** What was paid above the EMI and its charge (0 for none). */
+  excess: number;
+  /** The prepayment the extra becomes, when there is extra: the extra, or everything left when it covers that. */
+  prepaymentAmount: number;
+  /** The extra pays off everything left, so the loan closes. */
+  closes: boolean;
+}
+
+/**
+ * What marking an EMI paid writes, or why it can't (markPaidProblem). Anything above the EMI and its overdue charge is
+ * recorded as a prepayment after it; one that covers what's left on the EMIs after it (within 50 paise) pays exactly
+ * that and closes the loan. The Loans page's Mark paid and the installments API route both use this.
+ */
+export function markPaidPlan(installment: LoanInstallment, loanInstallments: LoanInstallment[], amountPaid: number, overdueCharge = 0): MarkPaidPlan | LoanRefusal {
+  if (installment.status !== "Pending") return refuse("installmentId", `EMI ${installment.installmentNumber} is already marked paid`);
+  const problem = markPaidProblem(installment, loanInstallments, amountPaid, overdueCharge);
+  if (problem) return refuse("amountPaid", problem);
+  const excess = excessOverEmi(installment, amountPaid, overdueCharge);
+  if (!excess) return { refused: false, emiAmount: amountPaid, excess: 0, prepaymentAmount: 0, closes: false };
+  // None of what's after it is paid (markPaidProblem refuses extra then), so all of it is still owed.
+  const left = sum(loanInstallments.filter((i) => i.loanId === installment.loanId && i.installmentNumber > installment.installmentNumber && i.status === "Pending").map((i) => i.principalDue));
+  const closes = excess >= left - 0.5;
+  return { refused: false, emiAmount: round2(installment.totalDue + overdueCharge), excess, prepaymentAmount: closes ? left : excess, closes };
+}
+
+export interface PrepaymentPlan {
+  refused: false;
+  /** What the prepayment row records: the amount given, or everything left when it closes the loan. */
+  amount: number;
+  effect: PrepaymentEffect;
+  closes: boolean;
+}
+
+/**
+ * What a prepayment on `date` writes, or why it can't, from the loan's installments. It can't be dated before an EMI
+ * that's already paid (the EMIs after it are rebuilt, and a paid one can't move), Close can't skip an EMI still owed
+ * before it, and it can't be more than what's left after it (within 50 paise). One that covers what's left closes the
+ * loan, at exactly that amount. The Loans page's Add prepayment and the prepayments API route both use this.
+ */
+export function prepaymentPlan(loanInstallments: LoanInstallment[], input: { date: string; amount: number; effect: PrepaymentEffect }): PrepaymentPlan | LoanRefusal {
+  const mine = [...loanInstallments].sort(byNumber);
+  const paidAhead = mine.find((i) => i.status === "Paid" && i.dueDate > input.date);
+  if (paidAhead) return refuse("date", `EMI ${paidAhead.installmentNumber}, due ${formatShortDate(paidAhead.dueDate)}, is already paid. Date it after that EMI`);
+  const owing = mine.find((i) => i.status === "Pending" && i.dueDate <= input.date);
+  if (input.effect === "Close" && owing) return refuse("effect", `Mark EMI ${owing.installmentNumber} (due ${formatShortDate(owing.dueDate)}) paid first. Closing pays off what's left after it`);
+  const left = sum(mine.filter((i) => i.status === "Pending" && i.dueDate > input.date).map((i) => i.principalDue));
+  if (left <= 0) return refuse("loanId", "Nothing is left to pay on this loan after that date");
+  if (input.effect !== "Close" && input.amount > left + 0.5) return refuse("amount", `That's more than the ${formatInr(left)} left. Choose Close to pay it all off`);
+  const closes = input.effect === "Close" || input.amount >= left - 0.5;
+  return { refused: false, amount: closes ? left : input.amount, effect: closes ? "Close" : input.effect, closes };
 }
 
 /**
