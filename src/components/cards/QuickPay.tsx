@@ -117,7 +117,8 @@ export function QuickPayStatus({ id, status, what }: { id: string; status: State
   const saving = controls.saving === id;
   return (
     <span ref={cell} className="inline-grid items-center justify-items-end">
-      <span className={`[grid-area:1/1] transition-opacity group-focus-within/row:opacity-0 group-hover/row:opacity-0 [@media(hover:none)]:opacity-0 ${saving ? "opacity-0" : ""}`}>
+      {/* pointer-events-none: faded out, this pill still paints above the button (opacity < 1 makes a stacking context) and would take its clicks */}
+      <span className={`pointer-events-none [grid-area:1/1] transition-opacity group-focus-within/row:opacity-0 group-hover/row:opacity-0 [@media(hover:none)]:opacity-0 ${saving ? "opacity-0" : ""}`}>
         <StatusPill status={status} />
       </span>
       <button
