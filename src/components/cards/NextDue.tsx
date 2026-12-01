@@ -220,11 +220,11 @@ export function NextDue({ bills, card }: { bills: NextDueBill[]; card: string })
               if (e.pointerType === "touch") setPinned(id && pinned !== id ? id : null);
             }}
           >
-            <span aria-hidden="true" className={`absolute inset-x-0 h-1 rounded-full bg-fill-strong transition-opacity duration-300 ${dates ? "" : "opacity-0"}`} style={{ top: AXIS_Y - 2 }} />
-            <span aria-hidden="true" className={`absolute left-0 text-[9.5px] font-bold text-muted transition-opacity duration-300 ${dates ? "" : "opacity-0"}`} style={{ top: AXIS_Y + 8 }}>
+            <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 h-1 rounded-full bg-fill-strong transition-opacity duration-300 ${dates ? "" : "opacity-0"}`} style={{ top: AXIS_Y - 2 }} />
+            <span aria-hidden="true" className={`pointer-events-none absolute left-0 text-[9.5px] font-bold text-muted transition-opacity duration-300 ${dates ? "" : "opacity-0"}`} style={{ top: AXIS_Y + 8 }}>
               Today
             </span>
-            <span aria-hidden="true" className={`absolute right-0 text-[9.5px] font-bold text-muted transition-opacity duration-300 ${dates ? "" : "opacity-0"}`} style={{ top: AXIS_Y + 8 }}>
+            <span aria-hidden="true" className={`pointer-events-none absolute right-0 text-[9.5px] font-bold text-muted transition-opacity duration-300 ${dates ? "" : "opacity-0"}`} style={{ top: AXIS_Y + 8 }}>
               {today ? formatShortDate(addDays(today, timeline.span)) : ""}
             </span>
             {drawn}

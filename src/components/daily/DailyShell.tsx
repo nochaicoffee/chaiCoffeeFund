@@ -1,7 +1,7 @@
 "use client";
 
 import "./daily.css";
-import { useCallback, useMemo, useOptimistic, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
 import { deleteDailySpend, saveDailySpend, undoAddedSpend } from "@/app/daily/actions";
 import { dailyModel, defaultSelectedDay, METHOD_NAMES, type CategoryView } from "@/app/daily/views";
 import { clearFailure, failureMessage, pendingId, pendingSpend, recordFailure, type FailedAdd } from "@/lib/daily/pendingAdds";
@@ -196,6 +196,22 @@ function QuickBar({ onAdded }: { onAdded: () => void }) {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<DailySpendMethod>("UPI");
   const [error, setError] = useState<string>();
+  const bar = useRef<HTMLFormElement>(null);
+  // The page keeps room under its last row for the bar (daily.css, .dy's padding). The bar's height changes (the Often row,
+  // an error line), so it publishes its real height as --daily-bar-h rather than the page guessing one and hiding a row under it.
+  useEffect(() => {
+    const form = bar.current;
+    if (!form) return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--daily-bar-h", `${form.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(form);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--daily-bar-h");
+    };
+  }, []);
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const read = readDailySpendForm({ date: daily.today, amount, method }, { categoryIds: [] }, daily.today);
@@ -205,7 +221,7 @@ function QuickBar({ onAdded }: { onAdded: () => void }) {
     onAdded();
   }
   return (
-    <form onSubmit={onSubmit} noValidate className="dy-qbar" aria-label="Quick add">
+    <form ref={bar} onSubmit={onSubmit} noValidate className="dy-qbar" aria-label="Quick add">
       <OftenRow variant="bar" date={daily.today} />
       <p className="qb-hint">
         Adds to <b>today</b> · {formatDate(daily.today)}

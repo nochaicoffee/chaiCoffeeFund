@@ -173,7 +173,8 @@
 
 /* phone */
 @media (max-width: 1023px) {
-  .dy { padding-bottom: 7.5rem; }
+  /* room for the quick-add bar over the page's foot: its real height (DailyShell's QuickBar sets --daily-bar-h), else about what it is before scripts run */
+  .dy { padding-bottom: calc(var(--daily-bar-h, 11.5rem) + 1rem); }
   .dy .hero { padding: 18px; border-radius: 24px; gap: 16px; } .dy .hero-main { flex-direction: column; gap: 18px; } .dy .hero-r { width: auto; } .dy .quick-card { display: none; }
   .dy .hero-hd { align-items: flex-start; } .dy .h4-main b { font-size: clamp(28px, 9vw, 40px); } .dy .h4-side { width: 100%; } .dy .h4-pill { flex: 1; }
   .dy .row2 { grid-template-columns: minmax(0, 1fr); } .dy .c4, .dy .c8 { grid-column: 1 / -1; }
