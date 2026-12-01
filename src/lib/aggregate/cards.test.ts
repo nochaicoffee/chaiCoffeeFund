@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardOutstandingBalance, computeCardSummaries, statementVariance, totalCardOutstanding } from "./cards";
+import { activeCreditLimit, cardOutstandingBalance, computeCardSummaries, statementVariance, totalCardOutstanding, unpaidStatements } from "./cards";
 import type { Card, Statement } from "../sheets/types";
 
 const card = (overrides: Partial<Card> = {}): Card => ({
@@ -87,5 +87,27 @@ describe("totalCardOutstanding", () => {
   it("leaves out statements whose card no longer exists", () => {
     const statements = [statement({ cardId: "c1", totalAmountDue: 5000 }), statement({ cardId: "gone", totalAmountDue: 9000 })];
     expect(totalCardOutstanding([card({ id: "c1" })], statements)).toBe(5000);
+  });
+});
+
+describe("unpaidStatements", () => {
+  const st = (id: string, over: Partial<Statement>): Statement => ({ id, cardId: "card-1", statementDate: "2026-10-01", dueDate: "2026-10-20", totalAmountDue: 1000, minimumAmountDue: 100, status: "Pending", ...over });
+
+  it("keeps only Pending statements with something left, soonest due first", () => {
+    const rows = [
+      st("later", { dueDate: "2026-11-20" }),
+      st("covered", { amountPaid: 1000 }),
+      st("zero", { totalAmountDue: 0 }),
+      st("paid", { status: "Paid", amountPaid: 1000 }),
+      st("other-card", { cardId: "card-2" }),
+      st("sooner", { dueDate: "2026-10-20", amountPaid: 400 }),
+    ];
+    expect(unpaidStatements("card-1", rows).map((s) => s.id)).toEqual(["sooner", "later"]);
+  });
+});
+
+describe("activeCreditLimit", () => {
+  it("adds the limits of Active cards only", () => {
+    expect(activeCreditLimit([card({ id: "a", creditLimit: 100000 }), card({ id: "b", creditLimit: 50000, status: "Closed" }), card({ id: "c", creditLimit: 20000, status: "Inactive" }), card({ id: "d", creditLimit: 30000 })])).toBe(130000);
   });
 });

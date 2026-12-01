@@ -4,11 +4,14 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { z } from "zod";
 import { appConfig } from "@/lib/appConfig";
 import { MCP_ENTITIES, type McpEntity } from "./entities";
+import { SUMMARY_TOPICS, TOPIC_ABOUT } from "./topics";
+import type { SummaryArgs } from "./loadSummary";
 import { addRecord, listEntities, listRecords, MAX_LIMIT, updateRecord, type ToolOutcome } from "./tools";
 
 // Whose app it is, as the setting has it; "the owner" when OWNER_NAME is unset.
 const possessive = appConfig.ownerName ? `${appConfig.ownerName}'s` : "the owner's";
 const INSTRUCTIONS = `This is ${possessive} personal finance app. Its data lives in a Google Sheet, and these tools read and write it through the app's own checks.
+- For figures (net worth, what is due, spending by month, how cards, loans or investments stand), call get_summary. It answers with the numbers the app's pages show; don't add rows up yourself.
 - Call list_entities first for the names of the record types, then again with one entity for the fields to add or change it with.
 - Amounts are plain numbers in rupees (an account in dollars says so). Dates are ISO, "2026-11-13".
 - Records point at each other by id (a payment's subscriptionId). Look the id up with list_records. Never invent one.
@@ -21,8 +24,14 @@ function asResult({ ok, text }: ToolOutcome) {
   return { content: [{ type: "text" as const, text }], isError: !ok };
 }
 
-/** A server with the four tools. Built per request: the endpoint holds no session between calls. */
-export function createMcpServer(entities: McpEntity[] = MCP_ENTITIES): McpServer {
+/** What answers get_summary. Imported when first asked for, so a request that only lists or writes rows never loads the pages' code. */
+export type Summarize = (args: SummaryArgs) => Promise<ToolOutcome>;
+const summarize: Summarize = async (args) => (await import("./loadSummary")).loadSummary(args);
+
+const summaryTopics = SUMMARY_TOPICS.map((topic) => `${topic}: ${TOPIC_ABOUT[topic]}`).join("; ");
+
+/** A server with the five tools. Built per request: the endpoint holds no session between calls. */
+export function createMcpServer(entities: McpEntity[] = MCP_ENTITIES, summary: Summarize = summarize): McpServer {
   const server = new McpServer({ name: `${appConfig.appName}-mcp`, version: "1.0.0" }, { instructions: INSTRUCTIONS });
   const keys = entities.map((entity) => entity.key) as [string, ...string[]];
   const entityKey = z.enum(keys).describe("The record type, from list_entities");
@@ -51,6 +60,21 @@ export function createMcpServer(entities: McpEntity[] = MCP_ENTITIES): McpServer
       annotations: { readOnlyHint: true },
     },
     async (args) => asResult(await listRecords(entities, args)),
+  );
+
+  server.registerTool(
+    "get_summary",
+    {
+      title: "Get a summary",
+      description: `The figures the app's pages work out, in rupees, with fractions as 0.25 for 25%. Use it for any total or computed figure instead of adding rows up. Topics: ${summaryTopics}.`,
+      inputSchema: {
+        topic: z.enum(SUMMARY_TOPICS),
+        from: z.string().optional().describe('For months: the first month, "2026-01". Default: eleven months before `to`.'),
+        to: z.string().optional().describe('For months: the last month, "2026-12". Default: this month.'),
+      },
+      annotations: { readOnlyHint: true },
+    },
+    async (args) => asResult(await summary(args)),
   );
 
   server.registerTool(
@@ -83,8 +107,8 @@ export function createMcpServer(entities: McpEntity[] = MCP_ENTITIES): McpServer
 }
 
 /** Answers one MCP request (Streamable HTTP, stateless, plain JSON replies). */
-export async function handleMcpRequest(request: Request, entities: McpEntity[] = MCP_ENTITIES): Promise<Response> {
-  const server = createMcpServer(entities);
+export async function handleMcpRequest(request: Request, entities: McpEntity[] = MCP_ENTITIES, summary: Summarize = summarize): Promise<Response> {
+  const server = createMcpServer(entities, summary);
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
   return transport.handleRequest(request);

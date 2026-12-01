@@ -46,3 +46,15 @@ export function computeCardSummaries(cards: Card[], statements: Statement[], fro
 export function totalCardOutstanding(cards: Card[], statements: Statement[]): number {
   return cards.reduce((sum, c) => sum + cardOutstandingBalance(c.id, statements), 0);
 }
+
+/** A card's statements with something still to pay: Pending and not already covered by what was paid (the Overview's warnings skip the rest). Soonest due first. */
+export function unpaidStatements(cardId: string, statements: Statement[]): Statement[] {
+  return statements
+    .filter((s) => s.cardId === cardId && s.status === "Pending" && remainingDue(s) > 0)
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+/** The credit limit across Active cards: an Inactive or Closed card's limit can't be spent. */
+export function activeCreditLimit(cards: Card[]): number {
+  return cards.filter((c) => c.status === "Active").reduce((total, c) => total + c.creditLimit, 0);
+}
