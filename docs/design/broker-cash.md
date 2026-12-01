@@ -7,7 +7,7 @@ His example: $3,000 in the US stock account and ₹1 lakh in the Indian brokerag
 ## What has to be true when it's done
 
 1. A **Brokerage** account can be added, with a **currency** (INR or USD), and its balance is entered in that currency.
-2. A dollar balance is **counted in rupees at today's rate**, everywhere a total is made: the Accounts page, the Overview's net worth, Goals, the attention items. It is counted **once**.
+2. A dollar balance is **counted in rupees at today's rate**, everywhere a total is made: the Accounts page, the Overview's net worth, Goals, the attention items. It is counted **once**. (Updated 2026-12-01, ADR 0012: the Overview's net-worth *trend* counts a past month-end at that day's saved rate; Expenses already took a month's dollar change at the month-end's rate.)
 3. The Accounts page shows the dollars (hero card, Balance history, the check-in) with the rupee value beside them. The rate's move is never shown as a deposit or a gain.
 4. The Investments page shows **Cash at your brokers**: a greeting figure and a card with the idle share. Cash is **outside** the holdings' worth, the split and the XIRR.
 5. A trade's *Paid from* can name a cash account; the form shows the cash after, and a buy larger than the cash is a warning, never a block.

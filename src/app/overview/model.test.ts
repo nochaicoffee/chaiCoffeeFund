@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { investmentsOnFrom, overviewModel, type OverviewData } from "./model";
+import { inRupees } from "@/lib/aggregate/accountCurrency";
 import type { Account, Card, Instrument, InvestmentTransaction, Loan, LoanInstallment, Statement } from "@/lib/sheets/types";
 
 const account: Account = { id: "a1", name: "A", bank: "B", accountType: "Savings", purpose: "Spending", startDate: "2026-01-01", status: "Active" };
@@ -35,6 +36,20 @@ describe("investmentsOnFrom", () => {
 });
 
 describe("overviewModel", () => {
+  it("counts dollar cash at each past month-end's saved rate and today at today's (ADR 0012, amended 2026-12-01)", () => {
+    const usd: Account = { ...account, id: "u1", name: "Broker", accountType: "Brokerage", purpose: "Investment", currency: "USD" };
+    const rupee = inRupees([account, usd], [{ id: "s1", accountId: "a1", date: "2026-08-01", balance: 300000 }, { id: "u", accountId: "u1", date: "2026-08-01", balance: 1000 }], 92);
+    const base = data({ accounts: rupee.accounts, balanceSnapshots: rupee.snapshots });
+    const withRates = { ...base, closes: new Map([...base.closes, ["USDINR", [{ date: "2026-09-30", close: 88 }, { date: "2026-10-30", close: 95 }]]]) };
+    const before = overviewModel(base, "2026-11-07");
+    const after = overviewModel(withRates, "2026-11-07");
+    const point = (m: typeof after, month: string) => m.series.find((p) => p.month === month)!;
+    expect(point(after, "2026-09").bank - point(before, "2026-09").bank).toBeCloseTo(1000 * (88 - 92), 2);
+    expect(point(after, "2026-10").bank - point(before, "2026-10").bank).toBeCloseTo(1000 * (95 - 92), 2);
+    expect(after.series[after.series.length - 1].net).toBe(before.series[before.series.length - 1].net);
+    expect(after.worth.netWorth).toBe(before.worth.netWorth);
+  });
+
   it("counts investments at market value and the series ends on today's net worth", () => {
     const m = overviewModel(data(), "2026-11-07");
     expect(m.worth.investmentValueInr).toBe(15000); // 10 shares at 1,500, not the 10,000 they cost

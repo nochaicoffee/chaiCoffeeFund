@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { computeNetWorth } from "./netWorth";
-import { cardsOwedOn, loanOwedOn, monthEndDates, worthChange, worthOn, worthSeries, type WorthInputs } from "./netWorthOn";
+import { bankOn, cardsOwedOn, loanOwedOn, monthEndDates, usdInrOnFrom, worthChange, worthOn, worthSeries, type WorthInputs } from "./netWorthOn";
+import { inRupees } from "./accountCurrency";
+import type { PricePoint } from "../prices/history";
 import type { Account, BalanceSnapshot, Card, FixedDeposit, LentLoan, Loan, LoanInstallment, LoanPrepayment, Statement } from "../sheets/types";
 
 const account: Account = { id: "a1", name: "A", bank: "B", accountType: "Savings", purpose: "Spending", startDate: "2026-01-01", status: "Active" };
@@ -109,5 +111,84 @@ describe("worthSeries and worthChange", () => {
   });
   it("gives no fraction against a month that was not positive", () => {
     expect(worthChange([{ month: "a", net: 0 }, { month: "b", net: 10 }]).month?.fraction).toBeNull();
+  });
+});
+
+describe("a dollar account in the trend (ADR 0012, amended 2026-12-01)", () => {
+  const today = "2026-12-01";
+  const usd: Account = { ...account, id: "u1", name: "Broker", accountType: "Brokerage", purpose: "Investment", currency: "USD" };
+  const usdSnaps: BalanceSnapshot[] = [
+    { id: "u-1", accountId: "u1", date: "2026-05-10", balance: 1000 },
+    { id: "u-2", accountId: "u1", date: "2026-09-10", balance: 3000 },
+  ];
+  // As the loader hands them over: every balance in rupees at today's rate (92), a dollar one carrying its dollars as `native`.
+  const rupee = inRupees([account, usd], [...snaps, ...usdSnaps], 92);
+  const closes: PricePoint[] = [
+    { date: "2026-05-29", close: 84 },
+    { date: "2026-09-30", close: 90 },
+    { date: "2026-10-30", close: 94.95 }, // a Friday: 31 October is a Saturday
+  ];
+  const rateOn = usdInrOnFrom(closes, today);
+  const dollarInputs = (over: Partial<WorthInputs> = {}) => inputs({ accounts: rupee.accounts, balanceSnapshots: rupee.snapshots, usdInrOn: rateOn, ...over });
+
+  it("counts a past month-end's dollars at that day's rate, a weekend at the Friday before", () => {
+    expect(bankOn(rupee.accounts, rupee.snapshots, "2026-05-31", rateOn)).toBe(100000 + 1000 * 84);
+    expect(bankOn(rupee.accounts, rupee.snapshots, "2026-09-30", rateOn)).toBe(160000 + 3000 * 90);
+    expect(bankOn(rupee.accounts, rupee.snapshots, "2026-10-31", rateOn)).toBe(160000 + 3000 * 94.95);
+  });
+
+  it("moves the trend by the dollars held times the rate's move alone, when no dollar came in or went out", () => {
+    const september = worthOn(dollarInputs(), "2026-09-30");
+    const october = worthOn(dollarInputs(), "2026-10-31");
+    expect(october.bank - september.bank).toBeCloseTo(3000 * (94.95 - 90), 2);
+  });
+
+  it("leaves today at today's rate, so the trend ends on the figure the page headlines", () => {
+    expect(bankOn(rupee.accounts, rupee.snapshots, today, rateOn)).toBe(160000 + 3000 * 92);
+    const base = computeNetWorth({ accounts: rupee.accounts, balanceSnapshots: rupee.snapshots, cards: [], statements: [], loans: [], loanInstallments: [], investmentTransactions: [], fixedDeposits: [], lentLoans: [], lentRepayments: [], asOfDate: today });
+    expect(worthOn(dollarInputs(), today).bank).toBe(base.bankBalances);
+  });
+
+  it("uses today's rate for a day before the first saved close, and never a rate from after the day", () => {
+    expect(rateOn("2026-05-20")).toBeNull();
+    expect(bankOn(rupee.accounts, rupee.snapshots, "2026-05-20", rateOn)).toBe(100000 + 1000 * 92);
+  });
+
+  it("with no rate function, counts every day at today's rate, as before", () => {
+    expect(bankOn(rupee.accounts, rupee.snapshots, "2026-10-31")).toBe(160000 + 3000 * 92);
+  });
+
+  it("never turns dollars into ₹0 on a bad rate: it keeps today's", () => {
+    for (const bad of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(bankOn(rupee.accounts, rupee.snapshots, "2026-10-31", () => bad)).toBe(160000 + 3000 * 92);
+    }
+  });
+
+  it("leaves rupee accounts exactly as they were", () => {
+    expect(bankOn([account], snaps, "2026-10-31", () => 500)).toBe(160000);
+  });
+
+  it("rounds a converted balance to the paise, as the loader does", () => {
+    const odd = inRupees([usd], [{ id: "o", accountId: "u1", date: "2026-09-10", balance: 0.333 }], 92);
+    expect(bankOn(odd.accounts, odd.snapshots, "2026-09-30", rateOn)).toBe(29.97);
+  });
+});
+
+describe("usdInrOnFrom", () => {
+  const closes: PricePoint[] = [{ date: "2026-10-29", close: 94.5 }, { date: "2026-10-30", close: 94.95 }, { date: "2026-11-30", close: 92.1 }];
+  it("gives the latest close on or before a past day", () => {
+    const rateOn = usdInrOnFrom(closes, "2026-12-01");
+    expect(rateOn("2026-10-29")).toBe(94.5);
+    expect(rateOn("2026-11-01")).toBe(94.95);
+    expect(rateOn("2026-11-30")).toBe(92.1);
+  });
+  it("gives null for today and later, and for a day before the first close", () => {
+    const rateOn = usdInrOnFrom(closes, "2026-11-30");
+    expect(rateOn("2026-11-30")).toBeNull(); // a close saved today still yields to today's live rate
+    expect(rateOn("2026-12-05")).toBeNull();
+    expect(rateOn("2026-10-01")).toBeNull();
+  });
+  it("gives null with no saved closes", () => {
+    expect(usdInrOnFrom([], "2026-12-01")("2026-10-31")).toBeNull();
   });
 });
