@@ -45,6 +45,15 @@ describe("the compact form", () => {
     ]);
   });
 
+  it("keeps one close per day: a day saved twice keeps the row saved later", () => {
+    const compact = compactSeries([
+      { ticker: "AAA", date: "2026-01-02", close: 10 },
+      { ticker: "AAA", date: "2026-01-03", close: 12 },
+      { ticker: "AAA", date: "2026-01-02", close: 10.5 },
+    ]);
+    expect(compact).toEqual([["AAA", [["2026-01-02", 10.5], ["2026-01-03", 12]]]]);
+  });
+
   it("survives the JSON round trip the data cache puts it through", () => {
     const compact = compactSeries(repo.rows);
     expect(expandSeries(JSON.parse(JSON.stringify(compact)))).toEqual(expandSeries(compact));

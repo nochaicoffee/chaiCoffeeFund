@@ -127,7 +127,7 @@ If the token leaks, change it in Vercel and in the connector. Nothing else uses 
 
 ## 10. The daily sync (optional)
 
-If you use the Gmail import, Vercel can run it nightly. Add a secret as `CRON_SECRET` in Vercel (32 or more random characters) and redeploy; Vercel then calls `/api/cron/sync` by itself once a day (`vercel.json`). The next morning check **Vercel, your project, Logs**. You can always press **Sync statements** in the app instead. Not using Gmail? Leave `CRON_SECRET` unset: the daily call is then refused and does nothing.
+Vercel can save the day's prices for Investments every morning, and run the Gmail import if you use it. Add a secret as `CRON_SECRET` in Vercel (32 or more random characters) and redeploy; Vercel then calls `/api/cron/sync` by itself once a day (`vercel.json`). It refreshes prices first, then syncs statements; without any Gmail settings it skips the statements. The next morning check **Vercel, your project, Logs**, or the latest day under Investments. You can always press **Refresh prices** or **Sync statements** in the app instead. Leave `CRON_SECRET` unset and the daily call is refused and does nothing.
 
 On a Mac you can instead run the sync from a laptop with `scripts/launchd/` (edit the paths in the `.plist`).
 
