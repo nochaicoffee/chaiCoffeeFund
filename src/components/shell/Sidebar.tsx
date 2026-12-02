@@ -7,6 +7,7 @@ import { icons } from "./icons";
 import { trapTarget } from "./focusTrap";
 import { LogoLockup, LogoMark } from "./Logo";
 import { LookSwitch } from "./LookSwitch";
+import { ReminderSwitch } from "./ReminderSwitch";
 import { isActiveSection, SECTIONS, SIDEBAR_COOKIE, splitForPhone, type Section } from "./sections";
 import type { Look } from "@/lib/sheets/types";
 import type { CSSProperties } from "react";
@@ -111,6 +112,7 @@ export function Sidebar({
   ownerName,
   showSignOut,
   look,
+  pushKey = null,
 }: {
   initiallyExpanded: boolean;
   appName: string;
@@ -119,6 +121,8 @@ export function Sidebar({
   showSignOut: boolean;
   /** The look the page is drawn in (ADR 0018), for the switch. */
   look: Look;
+  /** The VAPID public key when the reminder notification is set up (ADR 0019): the phone's More sheet then offers it. */
+  pushKey?: string | null;
 }) {
   const pathname = usePathname();
   const [expanded, setExpanded] = useState(initiallyExpanded);
@@ -284,6 +288,7 @@ export function Sidebar({
               })}
             </nav>
             <LookSwitch look={look} variant="sheet" />
+            <ReminderSwitch publicKey={pushKey} />
             {showSignOut && (
               <form method="post" action="/logout" className="mt-3">
                 <button

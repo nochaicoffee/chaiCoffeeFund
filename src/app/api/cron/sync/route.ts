@@ -36,12 +36,14 @@ export interface PricesReport {
   drifted: number;
 }
 
-/** What the reminders step did (ADR 0019): how many there were and what became of the email. Counts only, never what is due. */
+/** What the reminders step did (ADR 0019): how many there were and what became of each channel. Counts only, never what is due. */
 export interface RemindersReport {
   ok: boolean;
   reminders: number;
   /** sent, already-sent, nothing-to-send, off (no Resend key or address: not a failure) or error. */
   email: string;
+  /** The same for the phone push, plus no-devices. */
+  push: string;
 }
 
 /** Calls one of the sync routes in-process, as the scheduled script called it over HTTP, and reads its answer. */
@@ -69,14 +71,15 @@ async function pricesRefresh(): Promise<PricesReport> {
 }
 
 /**
- * The morning reminders behind `POST /api/reminders/send`, called in-process. Only an email that failed to send is a failure; a quiet day
- * and email being off are not.
+ * The morning reminders behind `POST /api/reminders/send`, called in-process. Only a send that failed is a failure; a quiet day, a channel
+ * being off and no phone having turned it on are not.
  */
 async function remindersSend(): Promise<RemindersReport> {
   const response = await sendReminders(new Request("http://cron.internal/api/reminders/send", { method: "POST" }));
-  const body = (await response.json().catch(() => null)) as { reminders?: unknown; email?: unknown } | null;
+  const body = (await response.json().catch(() => null)) as { reminders?: unknown; email?: unknown; push?: unknown } | null;
   const email = typeof body?.email === "string" ? body.email : "error";
-  return { ok: response.ok && email !== "error", reminders: typeof body?.reminders === "number" ? body.reminders : 0, email };
+  const push = typeof body?.push === "string" ? body.push : "error";
+  return { ok: response.ok && email !== "error" && push !== "error", reminders: typeof body?.reminders === "number" ? body.reminders : 0, email, push };
 }
 
 /**
@@ -102,7 +105,7 @@ export async function GET(request: Request) {
   }
   const startedAt = Date.now();
   const prices = await pricesRefresh().catch((): PricesReport => ({ ok: false, status: "error", added: 0, failed: 0, drifted: 0 }));
-  const reminders = await remindersSend().catch((): RemindersReport => ({ ok: false, reminders: 0, email: "error" }));
+  const reminders = await remindersSend().catch((): RemindersReport => ({ ok: false, reminders: 0, email: "error", push: "error" }));
   if (gmailUnused(process.env)) {
     return NextResponse.json({ prices, reminders, cards: NOT_CONFIGURED, accounts: NOT_CONFIGURED }, { status: prices.ok && reminders.ok ? 200 : 500 });
   }

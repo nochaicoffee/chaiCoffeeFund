@@ -59,3 +59,9 @@ describe("Sidebar look switch (ADR 0018)", () => {
     expect(html).toMatch(/aria-pressed="false"[^>]*>Classic</);
   });
 });
+
+describe("Sidebar reminders switch", () => {
+  it("isn't in the page the server draws: whether the browser can take it is only known there", () => {
+    expect(renderToStaticMarkup(<Sidebar initiallyExpanded appName="App" ownerName="Owner" showSignOut look="Classic" pushKey="key" />)).not.toContain("Reminders on this phone");
+  });
+});

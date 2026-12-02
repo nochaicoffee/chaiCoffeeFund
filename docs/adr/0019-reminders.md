@@ -1,6 +1,6 @@
 # 0019. Send a morning reminder by phone push and email from the daily cron
 
-- **Status:** Accepted. Prathik picked the channels and rules on 2026-12-01. Step 1 (the rules and their wording) and step 2 (email) are built; steps 3 and 4 follow.
+- **Status:** Accepted. Prathik picked the channels and rules on 2026-12-01. Step 1 (the rules and their wording), step 2 (email) and step 3 (phone push) are built; step 4 follows.
 - **Date:** 2026-12-01
 
 ## Context
@@ -20,6 +20,15 @@ The app runs on Vercel Hobby, whose cron runs once a day ([ADR 0017](0017-host-o
 - **Email goes through Resend** (a free tier of 100 a day, `RESEND_API_KEY` in Vercel), not Gmail. The Gmail token stays read-only: a leaked Resend key can only send mail from Resend, while a Gmail send scope would let a leaked token send mail as him.
 - **Push is standard Web Push** with the app's own keys (VAPID) and no third-party service. On an iPhone it works only for the app added to the Home Screen (iOS 16.4 and later); on Android, from Chrome.
 - **Built in four steps, one PR each:** (1) the rules and wording, pure and tested; (2) email from the cron; (3) push: a service worker, a "Turn on reminders" button, a Sheet tab for the phone's subscription, sending from the cron, and dropping a subscription the push service says is gone; (4) setup docs and the `/setup` page.
+
+## As built: the phone push (step 3, 2026-12-02)
+- **The switch is in the phone's More menu only** ("Reminders on this phone"), drawn only when the server has both VAPID keys and the browser can take a push. On an iPhone not running from the Home Screen it says to add it there first. The desktop rail has none: the push was asked for on the phone.
+- **The service worker (`public/sw.js`) only shows the notification and opens the app on a tap.** It caches nothing and touches no request. It is outside the login (like the manifest): it holds no data, and a browser re-fetches it on its own.
+- **A tab, `PushDevices`,** holds each browser's push address and keys, written by the switch through `/api/push-devices`, which has no GET. Only the browser push services' addresses are accepted (Google, Apple, Mozilla, Microsoft), so the server can't be made to call an address of someone's choosing.
+- **Once a day per phone:** the row's `lastSentOn`. A browser the push service says is gone (404 or 410) has its row removed.
+- **The sender is named to the push service by the app's address, never his email.**
+- **Off is how a phone stops getting them.** Signing out doesn't: the subscription stays, so before passing a phone on, turn reminders off there (or delete its row in `PushDevices`). The switch shows what the browser thinks; if the row was lost, Off then On repairs it.
+- The notification's content is encrypted to the phone by Web Push: Apple or Google deliver it but can't read it. It has no amounts anyway.
 
 ## Consequences
 - Once a day is the finest Hobby allows, so a reminder comes in the morning, never at the moment something becomes due. A day the cron doesn't run, its heads-ups are missed; overdue reminders carry on the next day.
