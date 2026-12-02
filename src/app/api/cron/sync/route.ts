@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { POST as syncAccountStatements } from "@/app/api/account-statements/sync/route";
 import { POST as refreshPrices } from "@/app/api/prices/refresh/route";
+import { POST as sendReminders } from "@/app/api/reminders/send/route";
 import { POST as syncCardStatements } from "@/app/api/statements/sync/route";
 import { hasValidCronSecret } from "@/lib/auth/gate";
 import { GMAIL_SETTINGS } from "@/lib/setup/envChecks";
@@ -35,6 +36,14 @@ export interface PricesReport {
   drifted: number;
 }
 
+/** What the reminders step did (ADR 0019): how many there were and what became of the email. Counts only, never what is due. */
+export interface RemindersReport {
+  ok: boolean;
+  reminders: number;
+  /** sent, already-sent, nothing-to-send, off (no Resend key or address: not a failure) or error. */
+  email: string;
+}
+
 /** Calls one of the sync routes in-process, as the scheduled script called it over HTTP, and reads its answer. */
 function round(path: string, handler: (request: Request) => Promise<Response>) {
   return async () => {
@@ -60,7 +69,18 @@ async function pricesRefresh(): Promise<PricesReport> {
 }
 
 /**
- * What Vercel Cron calls (vercel.json): the price refresh, then the card statement sync, then the
+ * The morning reminders behind `POST /api/reminders/send`, called in-process. Only an email that failed to send is a failure; a quiet day
+ * and email being off are not.
+ */
+async function remindersSend(): Promise<RemindersReport> {
+  const response = await sendReminders(new Request("http://cron.internal/api/reminders/send", { method: "POST" }));
+  const body = (await response.json().catch(() => null)) as { reminders?: unknown; email?: unknown } | null;
+  const email = typeof body?.email === "string" ? body.email : "error";
+  return { ok: response.ok && email !== "error", reminders: typeof body?.reminders === "number" ? body.reminders : 0, email };
+}
+
+/**
+ * What Vercel Cron calls (vercel.json): the price refresh, the morning reminders, then the card statement sync, then the
  * bank account statement sync, each sync as many rounds as fit. Prices go first: a day's close not
  * saved is history lost, while an email the syncs had no time for is read the next day. A refresh
  * takes seconds (5.5 for 24 tickers on 2026-12-01); its fetches time out at 20 seconds each, so
@@ -73,7 +93,8 @@ async function pricesRefresh(): Promise<PricesReport> {
  * or tickers), and is a 500 if any step failed, so Vercel's cron log shows it; a step that failed
  * doesn't stop the others. A sync that found no time left reports "not-started" with 0 rounds,
  * which isn't a failure: the next day's run picks it up. With no Gmail setting at all the syncs
- * report "not-configured" and only the prices are refreshed.
+ * report "not-configured" and only the prices are refreshed. The reminders (ADR 0019) go second, before the syncs, so a slow sync can
+ * never cost a morning's reminder: what they read (bills to pay, EMIs, premiums) comes from what he marks paid, not from the syncs.
  */
 export async function GET(request: Request) {
   if (!(await hasValidCronSecret(request.headers.get("authorization"), process.env))) {
@@ -81,8 +102,9 @@ export async function GET(request: Request) {
   }
   const startedAt = Date.now();
   const prices = await pricesRefresh().catch((): PricesReport => ({ ok: false, status: "error", added: 0, failed: 0, drifted: 0 }));
+  const reminders = await remindersSend().catch((): RemindersReport => ({ ok: false, reminders: 0, email: "error" }));
   if (gmailUnused(process.env)) {
-    return NextResponse.json({ prices, cards: NOT_CONFIGURED, accounts: NOT_CONFIGURED }, { status: prices.ok ? 200 : 500 });
+    return NextResponse.json({ prices, reminders, cards: NOT_CONFIGURED, accounts: NOT_CONFIGURED }, { status: prices.ok && reminders.ok ? 200 : 500 });
   }
   const cards: RoundsReport = await runInRounds(round("/api/statements/sync", syncCardStatements), {
     startNoLaterThan: startedAt + CARD_SYNC_START_NO_LATER_THAN_MS,
@@ -92,7 +114,7 @@ export async function GET(request: Request) {
     startNoLaterThan: startedAt + ALL_SYNCS_START_NO_LATER_THAN_MS,
     maxRounds: MAX_ROUNDS,
   }).catch(failed);
-  return NextResponse.json({ prices, cards, accounts }, { status: prices.ok && cards.ok && accounts.ok ? 200 : 500 });
+  return NextResponse.json({ prices, reminders, cards, accounts }, { status: prices.ok && reminders.ok && cards.ok && accounts.ok ? 200 : 500 });
 }
 
 /** No Gmail setting filled in: the import isn't used, so there's nothing to sync (only some filled in is a mistake, and fails). */

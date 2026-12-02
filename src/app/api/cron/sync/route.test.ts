@@ -6,9 +6,11 @@ vi.mock("server-only", () => ({}));
 const cards = vi.fn();
 const accounts = vi.fn();
 const prices = vi.fn();
+const reminders = vi.fn();
 vi.mock("@/app/api/statements/sync/route", () => ({ POST: (request: Request) => cards(request) }));
 vi.mock("@/app/api/account-statements/sync/route", () => ({ POST: (request: Request) => accounts(request) }));
 vi.mock("@/app/api/prices/refresh/route", () => ({ POST: (request: Request) => prices(request) }));
+vi.mock("@/app/api/reminders/send/route", () => ({ POST: (request: Request) => reminders(request) }));
 
 const { GET } = await import("./route");
 
@@ -18,9 +20,11 @@ const call = (headers: Record<string, string> = { authorization: `Bearer ${CRON}
 beforeEach(() => {
   stubHostedEnv((name, value) => vi.stubEnv(name, value));
   for (const name of GMAIL_SETTINGS) vi.stubEnv(name, "set");
-  cards.mockReset().mockResolvedValue(json({ status: "done", outcomes: [], remaining: 0 }));
-  accounts.mockReset().mockResolvedValue(json({ status: "done", outcomes: [], remaining: 0, dryRun: false }));
-  prices.mockReset().mockResolvedValue(json({ dryRun: false, added: 24, failed: 0, drifted: 0, tickers: [{ ticker: "TARSONS.NS", added: 1 }] }));
+  // A fresh Response on every call: a body can be read only once, and several tests call the route more than once.
+  cards.mockReset().mockImplementation(async () => json({ status: "done", outcomes: [], remaining: 0 }));
+  accounts.mockReset().mockImplementation(async () => json({ status: "done", outcomes: [], remaining: 0, dryRun: false }));
+  prices.mockReset().mockImplementation(async () => json({ dryRun: false, added: 24, failed: 0, drifted: 0, tickers: [{ ticker: "TARSONS.NS", added: 1 }] }));
+  reminders.mockReset().mockImplementation(async () => json({ today: "2026-12-01", reminders: 2, email: "sent" }));
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -36,6 +40,7 @@ describe("GET /api/cron/sync", () => {
     expect(cards).not.toHaveBeenCalled();
     expect(accounts).not.toHaveBeenCalled();
     expect(prices).not.toHaveBeenCalled();
+    expect(reminders).not.toHaveBeenCalled();
   });
 
   it("runs the card sync and then the account sync as a scheduled run, and reports counts", async () => {
@@ -43,6 +48,7 @@ describe("GET /api/cron/sync", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       prices: { ok: true, status: "done", added: 24, failed: 0, drifted: 0 },
+      reminders: { ok: true, reminders: 2, email: "sent" },
       cards: { ok: true, status: "done", remaining: 0, rounds: 1 },
       accounts: { ok: true, status: "done", remaining: 0, rounds: 1 },
     });
@@ -113,10 +119,11 @@ describe("GET /api/cron/sync", () => {
       expect(new URL(request.url).searchParams.get("dryRun")).toBeNull();
       return json({ dryRun: false, added: 3, failed: 0, drifted: 0, tickers: [] });
     });
+    reminders.mockImplementation(async () => (order.push("reminders"), json({ reminders: 0, email: "nothing-to-send" })));
     cards.mockImplementation(async () => (order.push("cards"), json({ status: "done", outcomes: [], remaining: 0 })));
     accounts.mockImplementation(async () => (order.push("accounts"), json({ status: "done", outcomes: [], remaining: 0 })));
     await call();
-    expect(order).toEqual(["prices", "cards", "accounts"]);
+    expect(order).toEqual(["prices", "reminders", "cards", "accounts"]);
   });
 
   it("reports price counts only, never the tickers", async () => {
@@ -180,7 +187,7 @@ describe("GET /api/cron/sync", () => {
     const res = await call();
     expect(res.status).toBe(200);
     const notConfigured = { ok: true, status: "not-configured", remaining: 0, rounds: 0 };
-    expect(await res.json()).toEqual({ prices: { ok: true, status: "done", added: 24, failed: 0, drifted: 0 }, cards: notConfigured, accounts: notConfigured });
+    expect(await res.json()).toEqual({ prices: { ok: true, status: "done", added: 24, failed: 0, drifted: 0 }, reminders: { ok: true, reminders: 2, email: "sent" }, cards: notConfigured, accounts: notConfigured });
     expect(prices).toHaveBeenCalledTimes(1);
     expect(cards).not.toHaveBeenCalled();
     expect(accounts).not.toHaveBeenCalled();
@@ -197,6 +204,32 @@ describe("GET /api/cron/sync", () => {
     await call();
     expect(cards).toHaveBeenCalledTimes(1);
     expect(accounts).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the reminders as a scheduled call, and a quiet day, email off or already sent is not a failure", async () => {
+    for (const email of ["nothing-to-send", "off", "already-sent"]) {
+      reminders.mockImplementation(async () => json({ reminders: 0, email }));
+      const res = await call();
+      expect(res.status).toBe(200);
+      expect((await res.json()).reminders).toEqual({ ok: true, reminders: 0, email });
+    }
+    const request = reminders.mock.calls[0][0] as Request;
+    expect(request.method).toBe("POST");
+    expect(new URL(request.url).pathname).toBe("/api/reminders/send");
+    expect(new URL(request.url).search).toBe("");
+  });
+
+  it("is a 500 when the reminder email failed or the step threw, says nothing of what was due, and the syncs still run", async () => {
+    for (const fail of [() => reminders.mockResolvedValue(json({ reminders: 3, email: "error", reason: "Resend answered 429 rate_limit_exceeded" }, 502)), () => reminders.mockRejectedValue(new Error("Millennia ₹34,799"))]) {
+      fail();
+      cards.mockClear();
+      const res = await call();
+      expect(res.status).toBe(500);
+      const body = await res.json();
+      expect(body.reminders.ok).toBe(false);
+      expect(JSON.stringify(body)).not.toMatch(/Millennia|34,799|Resend answered/);
+      expect(cards).toHaveBeenCalledTimes(1);
+    }
   });
 
   it("treats another sync already running as nothing to do, not a failure", async () => {
