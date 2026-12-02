@@ -8,13 +8,12 @@ import { ComingUpCard, LoansTable, MoneyBackCard } from "@/components/lent/LentW
 import { WhoOwesWhat } from "@/components/lent/WhoOwesWhat";
 import { AddFirstLoanButton, HeaderButtons, LentFormsProvider } from "@/components/lent/forms/LentForms";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { greetingTitle, todayIso } from "@/lib/format/date";
-import { getCachedAccounts, getCachedIncomeEntriesTab, getCachedIncomeSourcesTab, getCachedLentLoansTab, getCachedLentRepaymentsTab } from "@/lib/sheets/cached";
+import { greetingTitle } from "@/lib/format/date";
 import { clockView, PERIODS, type ClockPeriod } from "./clockView";
-import { lentFormsData } from "./formsData";
 import { heroView } from "./heroView";
+import { loadLentData } from "./loadLentData";
 import { comingUpView, loansTableView, moneyBackView } from "./widgetsView";
-import { attentionView, greetingView, lentModel, summarySentence } from "./views";
+import { attentionView, greetingView, summarySentence } from "./views";
 
 export const metadata: Metadata = { title: "Lent out" };
 
@@ -25,18 +24,14 @@ export const metadata: Metadata = { title: "Lent out" };
  */
 export default async function LentPage({ searchParams }: PageProps<"/lent">) {
   const params = await searchParams;
-  const today = todayIso();
-  const [loansTab, repaymentsTab, sourcesTab, entriesTab, accounts] = await Promise.all([getCachedLentLoansTab(), getCachedLentRepaymentsTab(), getCachedIncomeSourcesTab(), getCachedIncomeEntriesTab(), getCachedAccounts()]);
-  const model = lentModel({ loans: loansTab.records, repayments: repaymentsTab.records, sources: sourcesTab.records, entries: entriesTab.records }, today);
+  const { model, forms, skipped } = await loadLentData();
   const hero = heroView(model);
   const requested = typeof params.who === "string" ? params.who : "all";
-  const forms = lentFormsData(model, accounts.filter((a) => a.status === "Active").map((a) => ({ id: a.id, name: a.name })));
   const clock = clockView(model);
   const table = loansTableView(model);
   const comingUp = comingUpView(model);
   const moneyBack = moneyBackView(model);
   const requestedClock = typeof params.clock === "string" ? params.clock : "day";
-  const skipped = [loansTab.skipped, repaymentsTab.skipped].filter((t) => t.rows.length > 0);
 
   return (
     <LentFormsProvider forms={forms}>

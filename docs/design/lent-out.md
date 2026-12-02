@@ -86,6 +86,18 @@ Every board follows it: the page (`LeFinal`), the phone (`LePhone`), and every s
 6. **Principal paid above what is out** is a warning with "Record it anyway", not a block (task B1).
 7. **A paused (Inactive) income source** (found in #326's review): should the loan stop promising its payouts, or keep flagging them? Open, to settle with C2 to C4 (ADR 0014 records it).
 
+## The payments page (`/lent/payments`, 2026-12-02)
+
+Every other dashboard with a history has a page for it, and Lent out had only its two cards. The page is laid out like Loans' Installments and Insurance's Payments, with no mockup round of its own:
+
+- A header with one sentence: what has come back, split into payouts through Income and repayments recorded, and what isn't here.
+- Chips: all loans, or one (`?loan=<id>`).
+- A section a loan, in the loans table's order. Open: the loan picked, else those with a payout not here, else the first.
+- In a section: **Coming up** (the next twelve months of payouts, two shown and the rest folded), then **So far**, newest first: every promised payout with its due day, the day it came and how it went (on time, late, overdue, missing), and every repayment with Delete. A payout that came before its day is listed too.
+- Edit loan and Record a repayment at the foot of each section; the header has the Lent out page's two buttons.
+
+The page reads the same verdicts as `/lent` (`lentPromises`), so the two can't disagree. **All dates** and **Everything** on `/lent` now open it instead of expanding in place. Editing a repayment is still delete and record again.
+
 ## Build plan (2026-11-06): epics and tasks
 
 Drafted here first so each task can be copied into an issue as it is, in the same shape as the Fixed Income plan. Nothing is created on GitHub yet. Labels: `feat`, `area:lent-out` (new), `P1`. One PR per task; `/code-review` before each merge; tests prove every money rule. The data layer, the maths of `lentOut.ts` and the net-worth line are already built (#305); this plan is the page, its forms and the income link.
