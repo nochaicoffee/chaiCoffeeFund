@@ -32,6 +32,7 @@ import { dailySpendsRepository } from "./dailySpends";
 import { dailyCategoriesRepository } from "./dailyCategories";
 import { dailyBudgetsRepository } from "./dailyBudgets";
 import { settingsRepository } from "./settings";
+import { pushDevicesRepository } from "./pushDevices";
 import { dailyCategoryLimitsRepository } from "./dailyCategoryLimits";
 import { instrumentsRepository } from "./instruments";
 import { investmentTargetsRepository } from "./investmentTargets";
@@ -73,6 +74,7 @@ export const checkedRepositories = [
   dailyBudgetsRepository,
   dailyCategoryLimitsRepository,
   settingsRepository,
+  pushDevicesRepository,
   instrumentsRepository,
   investmentTargetsRepository,
   priceSnapshotsRepository,

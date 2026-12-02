@@ -45,6 +45,19 @@ export type HeldDirection = (typeof HELD_DIRECTIONS)[number];
  * spending. `Received` landed in the account, `Returned` left it (the friend's share, profit and all). The accounts counts them like a loan
  * taken and paid back, so a month's cash and UPI isn't made up by them.
  */
+export interface PushDevice {
+  id: string;
+  /** The push service's address for this browser, and the two keys a message to it is encrypted with. Never sent back to the browser. */
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  /** What it was turned on from: "iPhone", "Android", "Mac". */
+  device: string;
+  addedOn: string;
+  /** The day the last reminder reached it, so a second run the same day doesn't push again. */
+  lastSentOn?: string;
+}
+
 export interface HeldMoney {
   id: string;
   /** Whose money it is: "Trishal". */

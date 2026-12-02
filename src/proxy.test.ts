@@ -90,7 +90,7 @@ describe("proxy matcher", () => {
   const gated = (path: string) => new RegExp(`^${config.matcher[0]}$`).test(path);
 
   it("lets the icons and the manifest through without the login", () => {
-    for (const path of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/manifest.webmanifest", "/_next/static/x.js"]) {
+    for (const path of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/icon-192.png", "/icon-512.png", "/icon-maskable-512.png", "/manifest.webmanifest", "/sw.js", "/_next/static/x.js"]) {
       expect(gated(path), path).toBe(false);
     }
   });

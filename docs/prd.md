@@ -84,7 +84,7 @@ The finances live in a Google Sheet that has stopped being trustworthy:
 | F-PL-05 | App shell: collapsible sidebar and nav across all sections | P0 | Built (basic nav, not collapsible), and designed |
 | F-PL-06 | Refresh button and last-updated time | P0 | Live |
 | F-PL-07 | Edit and delete existing rows from the UI | P1 | Not started. The repositories support it, but there's no UI yet. |
-| F-PL-08 | Push or email reminders | P2 | **In build (2026-12-01, [ADR 0019](adr/0019-reminders.md)).** A morning phone push (no amounts) and email (with amounts) from the daily cron: card bills, EMIs and premiums three days before, on the day and while overdue; bank-paid subscriptions and deposits three days before and on the day; late income daily. Step 1, the rules and wording, and step 2, the email through Resend from the cron (once a day, a test send to check it), are built; push and setup follow. |
+| F-PL-08 | Push or email reminders | P2 | **In build (2026-12-01, [ADR 0019](adr/0019-reminders.md)).** A morning phone push (no amounts) and email (with amounts) from the daily cron: card bills, EMIs and premiums three days before, on the day and while overdue; bank-paid subscriptions and deposits three days before and on the day; late income daily. Built: the rules and wording (step 1), the email through Resend from the cron, once a day with a test send (step 2), and the phone notification with a switch in the phone's More menu and no amounts (step 3). The setup guide (step 4) follows. |
 
 ### Overview (`F-OV`)
 
@@ -459,3 +459,4 @@ Each open question is also a GitHub issue labelled `question`, in the milestone 
 | 1.48 | 2026-12-01 | The Overview's net-worth trend counts dollar cash on a past month-end at that day's saved USD to INR, not today's (ADR 0012, updated after a review against budget tracking); today's figure, the Accounts page and Expenses are unchanged. |
 | 1.49 | 2026-12-01 | F-PL-08 started ([ADR 0019](adr/0019-reminders.md)): reminders by phone push and email, both daily from the cron, with the rules he picked (three days before, on the day, daily while overdue; push without amounts). The rules and wording are built first. |
 | 1.50 | 2026-12-01 | F-PL-08 step 2: the daily cron emails the morning reminders through Resend (`RESEND_API_KEY`, optional), once a day; `POST /api/reminders/send` with a dry run and a test send. |
+| 1.51 | 2026-12-02 | F-PL-08 step 3: the morning reminder as a phone notification (Web Push), turned on from the phone's More menu; a PushDevices tab; the daily cron sends it beside the email. |
