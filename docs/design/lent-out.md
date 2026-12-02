@@ -96,7 +96,7 @@ Every other dashboard with a history has a page for it, and Lent out had only it
 - In a section: **Coming up** (the next twelve months of payouts, two shown and the rest folded), then **So far**, newest first: every promised payout with its due day, the day it came and how it went (on time, late, overdue, missing), and every repayment with Delete. A payout that came before its day is listed too.
 - Edit loan and Record a repayment at the foot of each section; the header has the Lent out page's two buttons.
 
-The page reads the same verdicts as `/lent` (`lentPromises`), so the two can't disagree. **All dates** and **Everything** on `/lent` now open it instead of expanding in place. Editing a repayment is still delete and record again.
+The page reads the same verdicts as `/lent` (`lentPromises`), so the two can't disagree. The chips switch in the browser (`InPageFilter`, shared with Loans' Installments and Insurance's Payments): the server draws every choice once, and `history.pushState` keeps the address in step. **All dates** and **Everything** on `/lent` now open it instead of expanding in place. Editing a repayment is still delete and record again.
 
 ## Build plan (2026-11-06): epics and tasks
 
