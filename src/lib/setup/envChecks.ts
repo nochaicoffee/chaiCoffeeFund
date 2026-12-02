@@ -1,7 +1,7 @@
 import { allowedEmail, MIN_SECRET_LENGTH, type AuthEnv } from "@/lib/auth/config";
 
 /** Which part of the setup a setting belongs to, in the order the guide takes them. */
-export type SetupGroup = "sheet" | "signin" | "gmail" | "claude" | "cron" | "display";
+export type SetupGroup = "sheet" | "signin" | "gmail" | "claude" | "cron" | "reminders" | "display";
 
 export const GROUP_LABELS: Record<SetupGroup, string> = {
   sheet: "Your Google Sheet",
@@ -9,6 +9,7 @@ export const GROUP_LABELS: Record<SetupGroup, string> = {
   gmail: "Gmail statement import",
   claude: "Claude connector",
   cron: "Daily sync",
+  reminders: "Reminders",
   display: "Your name and time zone",
 };
 
@@ -71,7 +72,14 @@ export function envChecks(env: Env, key: KeyState): EnvCheck[] {
   }
 
   add("claude", "MCP_ACCESS_TOKEN", false, (env.MCP_ACCESS_TOKEN?.length ?? 0) >= MIN_SECRET_LENGTH, `Optional: at least ${MIN_SECRET_LENGTH} random characters. Without it Claude can't connect.`);
-  add("cron", "CRON_SECRET", false, (env.CRON_SECRET?.length ?? 0) >= MIN_SECRET_LENGTH, `Optional: at least ${MIN_SECRET_LENGTH} random characters. Without it the daily sync is off. Leave it unset if you don't use the Gmail import.`);
+  add("cron", "CRON_SECRET", false, (env.CRON_SECRET?.length ?? 0) >= MIN_SECRET_LENGTH, `Optional: at least ${MIN_SECRET_LENGTH} random characters. Without it the daily run is off: no saved prices, no statement import and no reminders.`);
+
+  add("reminders", "RESEND_API_KEY", false, filled(env.RESEND_API_KEY), "Optional: a key from resend.com turns on the morning reminder email.");
+  const vapid = ["VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"] as const;
+  const vapidPartial = vapid.filter((name) => filled(env[name])).length === 1;
+  for (const name of vapid) {
+    add("reminders", name, false, filled(env[name]), filled(env[name]) ? "Set." : vapidPartial ? "Phone notifications need both VAPID keys, made together; this one is missing." : "Optional: one of the pair of keys that turns on phone notifications.");
+  }
 
   add("display", "OWNER_NAME", false, filled(env.OWNER_NAME), "Optional: the name in your greeting. Without it the greeting has no name.");
   add("display", "NEXT_PUBLIC_TIME_ZONE", false, filled(env.NEXT_PUBLIC_TIME_ZONE), "Optional: your time zone, such as America/New_York. Without it, India's.");

@@ -1,6 +1,6 @@
 # 0019. Send a morning reminder by phone push and email from the daily cron
 
-- **Status:** Accepted. Prathik picked the channels and rules on 2026-12-01. Step 1 (the rules and their wording), step 2 (email) and step 3 (phone push) are built; step 4 follows.
+- **Status:** Accepted. Prathik picked the channels and rules on 2026-12-01. All four steps are built: the rules and their wording, email, phone push, and the setup guide. Email and push were confirmed on his accounts on 2026-12-02.
 - **Date:** 2026-12-01
 
 ## Context

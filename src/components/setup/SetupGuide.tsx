@@ -12,6 +12,7 @@ export const STEPS: readonly { id: string; title: string; optional?: boolean }[]
   { id: "gmail", title: "Gmail statement import", optional: true },
   { id: "claude", title: "Connect Claude", optional: true },
   { id: "sync", title: "The daily sync", optional: true },
+  { id: "reminders", title: "Reminders by email and phone", optional: true },
 ];
 
 const REPO = "https://github.com/nochaicoffee/chaiCoffeeFund";
@@ -202,7 +203,7 @@ SESSION_SECRET=(32 or more random characters)`}</Code>
           </li>
         </ul>
         <p>Without it, you add statements and balances by hand in the app, and nothing else is affected.</p>
-        <Note title="The one step that needs a terminal">
+        <Note title="The one step that needs a terminal on your computer">
           Google&apos;s Allow screen has to talk to a program on your own computer once. You need <strong>Node 20.9 or newer</strong> for that, only for steps 3 and 4 below. Skip this whole step if you&apos;d rather not.
         </Note>
         <ol>
@@ -262,7 +263,54 @@ GMAIL_OAUTH_CLIENT_SECRET=...`}</Code>
           Vercel can save the day&apos;s prices for Investments every morning, and run the Gmail import if you use it. Add a secret as <Term>CRON_SECRET</Term> in Vercel (32 or more random characters) and redeploy; Vercel then calls the sync by itself once a day. It refreshes prices first, then syncs statements. The next morning, check <strong>Vercel, your project, Logs</strong> for the run. You can always press <strong>Refresh prices</strong> or <strong>Sync statements</strong> in the app instead.
         </p>
         <p>
-          <strong>Not using Gmail?</strong> The daily call still saves prices and skips the statements. Leave <Term>CRON_SECRET</Term> unset and the daily call is refused and does nothing.
+          <strong>Not using Gmail?</strong> The daily call still saves prices (and sends reminders, step 11) and skips the statements. Leave <Term>CRON_SECRET</Term> unset and the daily call is refused and does nothing.
+        </p>
+      </Step>
+
+      <Step n={11} id="reminders" title="Reminders by email and phone" optional>
+        <p>
+          Each morning the app can tell you what needs you: card bills, EMIs and insurance premiums three days before, on the day and while overdue; subscriptions paid from the bank and deposits maturing; income that is late. Nothing is sent on a quiet day. It goes out with the daily run, so <strong>set up step 10 first</strong>. Email and phone are separate: set up either, or both.
+        </p>
+        <p>
+          <strong>Email</strong> (through Resend, free):
+        </p>
+        <ol>
+          <li>
+            Sign up at <Ext href="https://resend.com">resend.com</Ext> <strong>with the same address you sign in to the app with</strong>. Without a domain of your own, Resend only delivers to the address of the account.
+          </li>
+          <li>
+            Make an API key (sending access is enough) and add it in Vercel as <Term>RESEND_API_KEY</Term>.
+          </li>
+        </ol>
+        <p>
+          <strong>Phone notifications:</strong>
+        </p>
+        <ol>
+          <li>
+            Make the pair of keys once. No computer setup is needed: open <Ext href="https://shell.cloud.google.com">Google Cloud Shell</Ext> (a terminal in the browser) and run:
+          </li>
+        </ol>
+        <Code>npx --yes web-push@3.6.7 generate-vapid-keys</Code>
+        <ol start={2}>
+          <li>
+            Add the two lines it prints in Vercel as <Term>VAPID_PUBLIC_KEY</Term> and <Term>VAPID_PRIVATE_KEY</Term>. The private one is a secret: keep it out of the repository and chats. Changing the pair later means turning reminders off and on again on each phone.
+          </li>
+          <li>
+            <strong>Redeploy.</strong> Press the button in step 7 again if your Sheet has no <Term>PushDevices</Term> tab yet.
+          </li>
+          <li>
+            On your phone: on an <strong>iPhone</strong> (iOS 16.4 or later) open the app in Safari, <strong>Share, Add to Home Screen</strong>, and open it from that icon; on <strong>Android</strong> open it in Chrome. Then <strong>More, Reminders on this phone</strong>, and allow notifications.
+          </li>
+        </ol>
+        <p>
+          <strong>Send a test:</strong> signed in to your app on a computer, open the browser&apos;s developer console and run this. It sends an email and a notification marked Test, even on a quiet day.
+        </p>
+        <Code>{`fetch("/api/reminders/send?test=1", { method: "POST" }).then(r => r.json()).then(console.log)`}</Code>
+        <p>
+          In the answer, <Term>sent</Term> means it was accepted; <Term>off</Term> means that channel&apos;s settings are missing (or you haven&apos;t redeployed); <Term>no-devices</Term> means no phone has turned reminders on; <Term>error</Term> comes with the reason. A Resend <Term>403</Term> usually means the Resend account&apos;s address isn&apos;t your sign-in address.
+        </p>
+        <p>
+          The phone notification names what is due but never shows an amount; the email does. To stop notifications on a phone, turn the switch off there: signing out doesn&apos;t. Optional: once you have verified a domain in Resend, <Term>REMINDER_EMAIL_FROM</Term> sets a sender on it and <Term>REMINDER_EMAIL_TO</Term> can send the email to another address. Without a domain it only reaches your Resend account&apos;s own address.
         </p>
       </Step>
 

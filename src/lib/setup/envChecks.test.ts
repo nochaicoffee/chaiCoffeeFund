@@ -51,4 +51,17 @@ describe("envChecks", () => {
     expect(missing?.hint).toMatch(/needs all five/);
     expect(blockingChecks(checks)).toEqual([]);
   });
+
+  it("lists the reminder settings as optional, and calls out one VAPID key without the other", () => {
+    const none = byName(complete);
+    for (const name of ["RESEND_API_KEY", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY"]) {
+      expect(none[name]).toMatchObject({ group: "reminders", required: false, ok: false });
+    }
+    const half = byName({ ...complete, VAPID_PUBLIC_KEY: "public-key-value" });
+    expect(half.VAPID_PRIVATE_KEY.hint).toMatch(/need both/);
+    const all = envChecks({ ...complete, RESEND_API_KEY: "re_not_real", VAPID_PUBLIC_KEY: "public-key-value", VAPID_PRIVATE_KEY: "private-key-value" }, "ok");
+    expect(all.filter((check) => check.group === "reminders").every((check) => check.ok)).toBe(true);
+    expect(JSON.stringify(all)).not.toMatch(/re_not_real|public-key-value|private-key-value/);
+    expect(blockingChecks(all)).toEqual([]);
+  });
 });

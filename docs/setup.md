@@ -14,7 +14,7 @@ You need a free GitHub account.
 
 1. Fork [the repository](https://github.com/nochaicoffee/chaiCoffeeFund) on GitHub (**Fork**, then **Create fork**), so Vercel can deploy your copy and you can pull updates later.
 
-That is all. There is nothing to clone or install: a terminal is needed only for the optional Gmail import (step 8) or to change the code ([Running it on your own computer](#running-it-on-your-own-computer)).
+That is all. There is nothing to clone or install: a terminal on your computer is needed only for the optional Gmail import (step 8) or to change the code (the optional phone notifications, step 11, use one in the browser once) ([Running it on your own computer](#running-it-on-your-own-computer)).
 
 ## 2. A Google Cloud project
 
@@ -97,7 +97,7 @@ The app can read bank and card statements from your Gmail, **read-only** (it can
 
 Without it, you add statements and balances by hand and nothing else is affected.
 
-**This is the one step that needs a terminal.** Google's Allow screen has to talk to a program on your own computer once, and that needs Node 20.9 or newer. Skip the step if you'd rather not.
+**This is the one step that needs a terminal on your computer.** Google's Allow screen has to talk to a program on your own computer once, and that needs Node 20.9 or newer. Skip the step if you'd rather not.
 
 1. In Gmail make two labels and a filter for each that files your banks' statement emails under it.
 2. In Google Cloud, **Create credentials, OAuth client ID**, type **Desktop app**. Keep its ID and secret.
@@ -127,9 +127,35 @@ If the token leaks, change it in Vercel and in the connector. Nothing else uses 
 
 ## 10. The daily sync (optional)
 
-Vercel can save the day's prices for Investments every morning, and run the Gmail import if you use it. Add a secret as `CRON_SECRET` in Vercel (32 or more random characters) and redeploy; Vercel then calls `/api/cron/sync` by itself once a day (`vercel.json`). It refreshes prices first, then syncs statements; without any Gmail settings it skips the statements. The next morning check **Vercel, your project, Logs**, or the latest day under Investments. You can always press **Refresh prices** or **Sync statements** in the app instead. Leave `CRON_SECRET` unset and the daily call is refused and does nothing.
+Vercel can save the day's prices for Investments every morning, and run the Gmail import if you use it. Add a secret as `CRON_SECRET` in Vercel (32 or more random characters) and redeploy; Vercel then calls `/api/cron/sync` by itself once a day (`vercel.json`). It refreshes prices first, then syncs statements; without any Gmail settings it skips the statements. The next morning check **Vercel, your project, Logs**, or the latest day under Investments. You can always press **Refresh prices** or **Sync statements** in the app instead. Leave `CRON_SECRET` unset and the daily call is refused and does nothing. The same daily run sends the reminders (step 11).
 
 On a Mac you can instead run the sync from a laptop with `scripts/launchd/` (edit the paths in the `.plist`).
+
+## 11. Reminders by email and phone (optional)
+
+Each morning the app can tell you what needs you: card bills, EMIs and insurance premiums three days before, on the day and while overdue; subscriptions paid from the bank and deposits maturing; income that is late. Nothing is sent on a quiet day. It goes out with the daily run, so **set up step 10 first**. Email and phone are separate: set up either, or both.
+
+**Email** (through Resend, free):
+
+1. Sign up at [resend.com](https://resend.com) **with the same address you sign in to the app with**. Without a domain of your own, Resend only delivers to the address of the account.
+2. Make an API key (sending access is enough) and add it in Vercel as `RESEND_API_KEY`.
+
+**Phone notifications:**
+
+1. Make the pair of keys once. No computer setup is needed: open [Google Cloud Shell](https://shell.cloud.google.com) (a terminal in the browser) and run `npx --yes web-push@3.6.7 generate-vapid-keys`.
+2. Add the two lines it prints in Vercel as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`. The private one is a secret: keep it out of the repository and chats. Changing the pair later means turning reminders off and on again on each phone.
+3. **Redeploy.** Press the button on `/setup` again if your Sheet has no `PushDevices` tab yet.
+4. On your phone: on an **iPhone** (iOS 16.4 or later) open the app in Safari, **Share, Add to Home Screen**, and open it from that icon; on **Android** open it in Chrome. Then **More, Reminders on this phone**, and allow notifications.
+
+**Send a test:** signed in to your app on a computer, open the browser's developer console and run:
+
+```js
+fetch("/api/reminders/send?test=1", { method: "POST" }).then(r => r.json()).then(console.log)
+```
+
+It sends an email and a notification marked Test, even on a quiet day. `sent` means it was accepted; `off` means that channel's settings are missing (or you haven't redeployed); `no-devices` means no phone has turned reminders on; `error` comes with the reason.
+
+The notification names what is due but never shows an amount; the email does. To stop notifications on a phone, turn the switch off there: signing out doesn't. Optional: once you have verified a domain in Resend, `REMINDER_EMAIL_FROM` sets a sender on it and `REMINDER_EMAIL_TO` can send the email to another address. Without a domain it only reaches your Resend account's own address.
 
 ## Running it on your own computer
 
@@ -161,5 +187,6 @@ To try the sign-in locally, add `http://localhost:3000/login/google/callback` to
 - **"Requested entity was not found".** The spreadsheet ID is wrong. Copy it again from the address bar.
 - **"Google Sheets API has not been used in project…".** Enable it (step 2) and wait a minute.
 - **The pages are empty.** A new Sheet has no rows yet. Add an account first, then its balance.
+- **No reminder arrived.** Quiet days send nothing. Send the test in step 11: it says what happened to each channel. A Resend `403` usually means the Resend account's address isn't your sign-in address.
 - **I changed a setting and nothing happened.** Vercel settings apply to the next deploy: redeploy. `NEXT_PUBLIC_TIME_ZONE` is baked into the build, so it needs a redeploy too.
 - **Getting updates.** On your fork's GitHub page press **Sync fork**; Vercel redeploys by itself. The app never changes your Sheet's existing tabs. If an update adds a tab, press the button on `/setup` again.
