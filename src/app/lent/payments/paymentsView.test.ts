@@ -74,6 +74,7 @@ describe("paymentsView", () => {
     expect(unlinked).toMatchObject({ summary: "payouts not tracked", rows: [], coming: [] });
     expect(unlinked.note).toContain("no income source");
     expect(section(view({ sources: [{ ...sb, scheduleDate: undefined }] }), "b").note).toContain("no schedule date");
+    expect(section(view({ sources: [] }), "b").note).toBe("Its income source is no longer in Income, so payouts aren't tracked.");
   });
 
   it("promises nothing after a repaid loan's closing day, and offers no repayment on it", () => {

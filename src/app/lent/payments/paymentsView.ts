@@ -122,7 +122,7 @@ function build(m: LentModel, loan: LentLoan): Built {
 
   let note: string | undefined;
   if (paidOut && !p?.linked) {
-    note = source ? "Its income source has no schedule date, so payouts aren't tracked. Set one on the source in Income." : "This loan has no income source, so its payouts aren't tracked. Add one from Edit loan.";
+    note = source ? "Its income source has no schedule date, so payouts aren't tracked. Set one on the source in Income." : loan.incomeSourceId ? "Its income source is no longer in Income, so payouts aren't tracked." : "This loan has no income source, so its payouts aren't tracked. Add one from Edit loan.";
   } else if (rows.length === 0) {
     if (paidOut) note = coming.length > 0 ? "No payout has been due yet." : "No payouts to show.";
     else note = repayable ? `Nothing has come back yet. ${inr(summary.interestOwed)} of interest is owed${block && block.perDay > 0 ? `, piling up ${inr(block.perDay)} a day` : ""}.` : "No repayment was recorded for this loan.";

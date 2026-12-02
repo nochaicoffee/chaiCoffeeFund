@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MATCH_DAYS } from "./incomeSchedule";
-import { firstPayoutDate, lentPromises, MISSING_AFTER_DAYS, upcomingPayouts } from "./lentPromises";
+import { earlyPayouts, firstPayoutDate, lentPromises, MISSING_AFTER_DAYS, upcomingPayouts } from "./lentPromises";
 import type { IncomeEntry, IncomeSource, LentLoan } from "../sheets/types";
 
 const TODAY = "2026-11-06";
@@ -176,3 +176,21 @@ describe("upcomingPayouts", () => {
   });
 });
 
+
+describe("earlyPayouts", () => {
+  const early = got("s3", "2026-12-01", "2026-11-05", 6000);
+
+  it("is the payout that arrived before its day, which lentPromises and upcomingPayouts both leave out", () => {
+    expect(earlyPayouts(threeL, threeLSource, [early], TODAY)).toEqual([{ date: "2026-12-01", amount: 6000, receivedDate: "2026-11-05" }]);
+    expect(lentPromises(threeL, threeLSource, [early], TODAY).promises.some((p) => p.date === "2026-12-01")).toBe(false);
+    expect(upcomingPayouts(threeL, threeLSource, [early], TODAY, "2026-12-31")).toEqual([]);
+  });
+  it("leaves out payouts for today or earlier, and takes one for each day", () => {
+    expect(earlyPayouts(threeL, threeLSource, sampleEntries, TODAY)).toEqual([]);
+    expect(earlyPayouts(threeL, threeLSource, [early, got("s3", "2026-12-01", "2026-11-06", 6000)], TODAY)).toHaveLength(1);
+  });
+  it("is nothing for a repaid loan or one with no source", () => {
+    expect(earlyPayouts({ ...threeL, status: "Repaid", closedDate: "2026-11-01" }, threeLSource, [early], TODAY)).toEqual([]);
+    expect(earlyPayouts(threeL, undefined, [early], TODAY)).toEqual([]);
+  });
+});
