@@ -183,6 +183,10 @@ A master and a row per period, like Subscriptions and their payments: a **`Polic
 - **Earmarks:** a set-aside can name the account the money sits in; the page and Overview warn (never block) when the earmarks in an account pass its latest balance.
 - **Not built:** investment returns on a goal (a goal is plain savings), recurring goals, a goal paid for by a loan or an EMI, the emergency fund as a goal (it's a health figure on Overview), and a price history for a goal's target.
 
+### Filtering in the browser (2026-12-02)
+
+A loan or policy chip used to be a link to the same page with another query, so each click waited on the server (about 300 to 400 ms from India to the `iad1` functions, more after idle) with nothing changing meanwhile: a new query on the same route keeps the old page up and shows no `loading.tsx`. Lent out's payments, Loans' Installments and Insurance's Payments now use `components/shell/InPageFilter.tsx`: the page draws every choice, the client shows the one the address names, and a chip calls `history.pushState`, which `useSearchParams` follows with no request. Use it only where every choice is cheap to draw; a long paged list stays a server filter.
+
 ### Lent out (money lent to people, built 2026-11-06)
 
 Money Prathik has lent to friends, outside any bank. It is **not** a bank `Loan` (those are borrowed) and not a Fixed Deposit (no bank backs it), so it has its own two tabs and its own net-worth line.
