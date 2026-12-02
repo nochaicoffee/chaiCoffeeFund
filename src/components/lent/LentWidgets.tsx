@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import type { ComingUpView, LoansTableView, MoneyBackView } from "@/app/lent/widgetsView";
 import type { PayoutVerdict } from "@/lib/aggregate/lentPromises";
 import { colorGradient } from "@/lib/format/colors";
@@ -12,7 +12,7 @@ import { useLentForms } from "./forms/LentForms";
 const SMALL_LINK = "text-xs font-extrabold text-accent-text hover:underline focus-visible:outline-2 focus-visible:outline-accent";
 const COLS = "lg:grid-cols-[minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_minmax(0,1.2fr)]";
 
-function Initial({ name, colorKey }: { name: string; colorKey: Parameters<typeof colorGradient>[0] }) {
+export function Initial({ name, colorKey }: { name: string; colorKey: Parameters<typeof colorGradient>[0] }) {
   return (
     <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-[11px] text-[12px] font-extrabold text-on-card" style={{ background: colorGradient(colorKey) }}>
       {name.trim().charAt(0).toUpperCase()}
@@ -132,14 +132,13 @@ const SHOWN = 6;
 
 /** Interest coming up: an overdue payout leads, then the 12% pile that builds each day, then the dated payouts. */
 export function ComingUpCard({ view }: { view: ComingUpView }) {
-  const [all, setAll] = useState(false);
-  const rows = all ? view.rows : view.rows.slice(0, SHOWN);
+  const rows = view.rows.slice(0, SHOWN);
   return (
     <WidgetCard
       label="Interest coming up"
       title="Interest coming up"
       note="dated payouts, and the one that piles up"
-      right={view.rows.length > SHOWN && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={SMALL_LINK}>{all ? "Fewer dates" : "All dates"} →</button>}
+      right={<Link href="/lent/payments" className={SMALL_LINK}>All dates →</Link>}
     >
       <ul className="flex flex-col gap-2">
         {rows.map((r) => (
@@ -178,14 +177,13 @@ const TAG: Record<string, string> = { "on time": "bg-accent-tint text-accent-tex
 /** Money back: what has reached you, newest first, from Income's matched credits and from the repayments you recorded. */
 export function MoneyBackCard({ view }: { view: MoneyBackView }) {
   const { open } = useLentForms();
-  const [all, setAll] = useState(false);
-  const rows = all ? view.rows : view.rows.slice(0, SHOWN);
+  const rows = view.rows.slice(0, SHOWN);
   return (
     <WidgetCard
       label="Money back"
       title="Money back"
       note="interest from Income, and repayments you record"
-      right={view.rows.length > SHOWN && <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={SMALL_LINK}>{all ? "Fewer" : "Everything"} →</button>}
+      right={<Link href="/lent/payments" className={SMALL_LINK}>Everything →</Link>}
     >
       {rows.length > 0 && (
         <ul className="flex flex-col">

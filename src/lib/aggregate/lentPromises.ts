@@ -137,3 +137,21 @@ export function upcomingPayouts(loan: LentLoan, source: IncomeSource | undefined
     .filter((date) => !received.has(date))
     .map((date) => ({ date, amount: source.expectedAmount, inDays: daysBetween(today, date) }));
 }
+
+/**
+ * The payouts that arrived before their day: filed (as Income files them) under a promised day still after today. `lentPromises` lists the days up to
+ * today and `upcomingPayouts` leaves out what has arrived, so a list of every payment needs these too. Oldest day first. A repaid loan has none.
+ */
+export function earlyPayouts(loan: LentLoan, source: IncomeSource | undefined, entries: IncomeEntry[], today: string): { date: string; amount: number; receivedDate: string }[] {
+  const first = firstPayoutDate(loan);
+  if (loan.interestMode !== "Paid-out" || loan.status === "Repaid" || !first || !source?.scheduleDate) return [];
+  const byDay = new Map<string, { date: string; amount: number; receivedDate: string }>();
+  const received = entries
+    .filter((e) => e.incomeSourceId === source.id && e.tag === "Regular" && e.status === "Received" && !!e.receivedDate)
+    .sort((a, b) => (a.receivedDate as string).localeCompare(b.receivedDate as string));
+  for (const e of received) {
+    const date = nearestScheduledDate(source, e.expectedDate) ?? e.expectedDate;
+    if (date > today && date >= first && !byDay.has(date)) byDay.set(date, { date, amount: e.amount, receivedDate: e.receivedDate as string });
+  }
+  return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
