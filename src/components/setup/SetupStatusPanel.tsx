@@ -2,7 +2,7 @@ import { GROUP_LABELS, type EnvCheck, type SetupGroup } from "@/lib/setup/envChe
 import { isReady, type SetupStatus } from "@/lib/setup/loadSetupStatus";
 import { CreateTabsButton } from "./CreateTabsButton";
 
-const GROUPS: SetupGroup[] = ["sheet", "signin", "gmail", "claude", "cron", "display"];
+const GROUPS: SetupGroup[] = ["sheet", "signin", "gmail", "claude", "cron", "reminders", "display"];
 
 function Mark({ ok, required }: { ok: boolean; required: boolean }) {
   if (ok) return <span aria-label="Done" className="grid size-5 shrink-0 place-items-center rounded-full bg-accent-tint text-[11px] font-extrabold text-accent-text">✓</span>;

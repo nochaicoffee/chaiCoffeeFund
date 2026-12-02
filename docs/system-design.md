@@ -227,7 +227,7 @@ What he spent each month, worked out from **the pool**: his bank accounts (every
 
 ### Reminders (F-PL-08, started 2026-12-01, [ADR 0019](adr/0019-reminders.md))
 
-A morning phone push and email from the daily cron, built in four steps (ADR 0019). Steps 1 to 3 are built:
+A morning phone push and email from the daily cron, built in four steps (ADR 0019). All four steps are built (setup: `docs/setup.md` step 11 and `/setup`, with `RESEND_API_KEY` and the VAPID pair in `envChecks`' "Reminders" group):
 - **The rules** are `remindersFor(data, today)` in `lib/aggregate/reminders.ts`, a pure function of the Overview's own records (`ReminderInputs` is a slice of `OverviewData`), using the pages' helpers (`pendingPayments`, `viewPolicies`, `nextRenewalsFrom`, `expectedAtMaturity`) so a date there is the date the page shows. Card bills and EMIs: exactly 3 days before (`HEADS_UP_DAYS`), on the day, and daily while overdue. Premiums the same, overdue for at most `PREMIUM_OVERDUE_DAYS` (30). Bank-paid subscriptions and deposits: 3 days before and on the day. Income: daily once late (`LATE_AFTER_DAYS`). Each reminder has an id of the thing and its due date, so a channel can tell it has sent it.
 - **The wording** is `lib/reminders/messages.ts`: `pushMessage` (a title of counts and at most four lines, **never an amount**) and `emailMessage` (a subject and one line each, **with amounts**). Both are null on a day with nothing to say, which is when nothing is sent.
 - Checked on the real Sheet on 2026-12-01 through a temporary local route (not committed): nothing that day; a bank-paid subscription the next; the personal loan EMI three days before, on the day and overdue after; a lent-out interest payment late from four days after it was expected.
